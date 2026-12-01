@@ -57,6 +57,7 @@ from .const import (
     CONF_LUNCH_CALENDAR,
     CONF_LUNCH_DEFAULTS,
     CONF_LUNCH_FEEDS,
+    CONF_LUNCH_MARKERS,
     CONF_MOM_ALIASES,
     CONF_MOM_NAME,
     CONF_MOM_NOTIFY,
@@ -92,7 +93,7 @@ from .const import (
 )
 from .google import CalendarInfo, GoogleApiDisabled, GoogleAuthError, GoogleCalendarApi, GoogleError, StaticToken
 from .lunch_coordinator import MenuFeedError, async_read_menu_feed
-from .menu_feed import webcal_to_https
+from .menu_feed import FeedEvent, marker_core, marker_matches, webcal_to_https
 from .routes import Place, RoutesApi, RoutesError, RoutesKeyError, RoutesNoRoute, RoutesQuotaError
 from .settings import HubSettings, kid_id
 
@@ -136,14 +137,18 @@ def _people(options: Mapping[str, Any]) -> list[tuple[str, str]]:
     return out
 
 
-def _feed_fields(kids: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    """Each kid's menu feed box on the Lunch form, as (the label it shows, the kid's id)."""
-    out: list[tuple[str, str]] = []
+def _feed_fields(kids: list[tuple[str, str]]) -> list[tuple[str, str, str]]:
+    """Each kid's menu feed box and "lunches start with" box on the Lunch form, as (the feed
+    box's label, the other box's label, the kid's id)."""
+    out: list[tuple[str, str, str]] = []
+    taken = {CONF_BRING_BY_DEFAULT}
     for kid, name in kids:
-        label = f"{_clean_name(name) or kid}'s menu feed"
-        while any(label == taken for taken, _ in out) or label == CONF_BRING_BY_DEFAULT:
-            label += " (2)"
-        out.append((label, kid))
+        name = _clean_name(name) or kid
+        feed, marker = f"{name}'s menu feed", f"{name}'s lunches start with"
+        while feed in taken or marker in taken:
+            feed, marker = f"{feed} (2)", f"{marker} (2)"
+        taken |= {feed, marker}
+        out.append((feed, marker, kid))
     return out
 
 
@@ -610,22 +615,31 @@ class MyDashLightOptionsFlow(OptionsFlowWithReload):
         errors: dict[str, str] = {}
         if user_input is not None:
             feeds: dict[str, str] = {}
-            checked: set[str] = set()
-            for label, kid in fields:
+            markers: dict[str, str] = {}
+            checked: dict[str, list[FeedEvent]] = {}
+            for label, marker_label, kid in fields:
                 url = webcal_to_https(str(user_input.get(label) or ""))
+                marker = " ".join(str(user_input.get(marker_label) or "").split())
                 if url and not re.match(r"^https?://\S+$", url, re.IGNORECASE):
                     errors[label] = "feed_not_web"
                     continue
-                if url and url != settings.lunch_feeds.get(kid) and url not in checked:
+                if not url:
+                    continue
+                url_changed = url != settings.lunch_feeds.get(kid)
+                marker_changed = marker != settings.lunch_markers.get(kid, "")
+                if (url_changed or (marker and marker_changed)) and url not in checked:
                     try:
-                        await async_read_menu_feed(async_get_clientsession(self.hass), url)
+                        checked[url] = await async_read_menu_feed(async_get_clientsession(self.hass), url)
                     except MenuFeedError as err:
                         _LOGGER.warning("Couldn't read the menu feed %s: %s", url, err)
                         errors[label] = "feed_unreadable"
                         continue
-                    checked.add(url)
-                if url:
-                    feeds[kid] = url
+                if marker and url in checked and not marker_matches(checked[url], marker):
+                    errors[marker_label] = "marker_no_match"
+                    continue
+                feeds[kid] = url
+                if marker_core(marker):
+                    markers[kid] = marker
             if not errors:
                 bring = set(user_input.get(CONF_BRING_BY_DEFAULT) or [])
                 return self.async_create_entry(
@@ -635,6 +649,7 @@ class MyDashLightOptionsFlow(OptionsFlowWithReload):
                             k.calendar_id: "bring" if k.calendar_id in bring else "buy" for k in kids
                         },
                         CONF_LUNCH_FEEDS: feeds,
+                        CONF_LUNCH_MARKERS: markers,
                     }
                 )
         bring_now = (
@@ -651,11 +666,13 @@ class MyDashLightOptionsFlow(OptionsFlowWithReload):
                 )
             ),
         }
-        for label, kid in fields:
+        for label, marker_label, kid in fields:
             current = user_input.get(label) if user_input is not None else settings.lunch_feeds.get(kid)
             schema[vol.Optional(label, description={"suggested_value": current or ""})] = TextSelector(
                 TextSelectorConfig(type=TextSelectorType.URL)
             )
+            shown = user_input.get(marker_label) if user_input is not None else settings.lunch_markers.get(kid)
+            schema[vol.Optional(marker_label, description={"suggested_value": shown or ""})] = TextSelector()
         return self.async_show_form(step_id="lunch", data_schema=vol.Schema(schema), errors=errors)
 
     async def _check_routes_key(self, key: str) -> dict[str, str]:

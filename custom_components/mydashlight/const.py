@@ -160,6 +160,8 @@ CONF_LUNCH_DEFAULTS: Final = "lunch_defaults"
 """Each kid's default lunch, "buy" or "bring", by kid id."""
 CONF_LUNCH_FEEDS: Final = "lunch_feeds"
 """Each kid's school menu feed (an iCal address), by kid id."""
+CONF_LUNCH_MARKERS: Final = "lunch_markers"
+"""What the lunches in each kid's feed start with ("L:"), by kid id, when set."""
 MENU_FEED_HOURS: Final = 6
 """How often the menu feeds are read."""
 LUNCH_UPDATE_SECONDS: Final = 120

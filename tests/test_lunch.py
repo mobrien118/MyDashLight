@@ -184,7 +184,13 @@ async def test_default_setting(hass: HomeAssistant, google: FakeGoogle) -> None:
     assert result["step_id"] == "lunch"
     assert result["data_schema"]({}) == {"bring_by_default": []}
     # A menu feed box for each kid, on the same form, which can be left empty.
-    assert [str(k) for k in result["data_schema"].schema] == ["bring_by_default", "Ava's menu feed", "Ben's menu feed"]
+    assert [str(k) for k in result["data_schema"].schema] == [
+        "bring_by_default",
+        "Ava's menu feed",
+        "Ava's lunches start with",
+        "Ben's menu feed",
+        "Ben's lunches start with",
+    ]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"bring_by_default": [BEN]})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["lunch_defaults"] == {AVA: "buy", BEN: "bring"}
@@ -208,20 +214,37 @@ async def test_menu_feed(hass: HomeAssistant, google: FakeGoogle, aioclient_mock
     )
     assert result["step_id"] == "lunch"
     assert result["errors"] == {ava: "feed_not_web", ben: "feed_unreadable"}
+    # "Lunches start with" must match something in the feed.
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"bring_by_default": [], ava: "webcal://school.example/calendar/menus.ics", ben: FEED_URL}
+        result["flow_id"], {"bring_by_default": [], ava: FEED_URL, "Ava's lunches start with": "Lunch -"}
+    )
+    assert result["errors"] == {"Ava's lunches start with": "marker_no_match"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "bring_by_default": [],
+            ava: "webcal://school.example/calendar/menus.ics",
+            "Ava's lunches start with": "L:",
+            ben: FEED_URL,
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["lunch_feeds"] == {AVA: FEED_URL, BEN: FEED_URL}
+    assert entry.options["lunch_markers"] == {AVA: "L:"}
     # Saving reloads MyDashLight, which reads the feeds after its first read of the calendars.
     await hass.async_block_till_done(wait_background_tasks=True)
 
-    # Today is Wednesday Nov 4: the feed's lunches from Nov 5 on are on both calendars.
+    # Today is Wednesday Nov 4: the feed's lunches and days off from Nov 5 on are on both calendars.
     assert titles(google, AVA) == [
         ("2026-11-05", "Lunch: Wild Mike's Cheese Pocket w/ Marinara Sauce"),
         ("2026-11-06", "Lunch: Nachos Supreme w/ Queso"),
         ("2026-11-09", "Lunch: Create Your Own Pizza"),
+        ("2026-11-25", "No School"),
     ]
+    assert ("2026-11-25", "No School") in titles(google, BEN)
+    off = next(e for e in kid_events(google, BEN) if e["start"]["date"] == "2026-11-25")
+    assert off["summary"] == "Ben No School"
+    assert off["extendedProperties"] == {"private": {"mydashlight_menu": "feed"}}
     assert ("2026-11-06", "Lunch: Pizza party") in titles(google, BEN)
     assert ("2026-11-06", "Lunch: Nachos Supreme w/ Queso") not in titles(google, BEN)
     made = next(e for e in kid_events(google, AVA) if e["start"]["date"] == "2026-11-09")
@@ -229,6 +252,7 @@ async def test_menu_feed(hass: HomeAssistant, google: FakeGoogle, aioclient_mock
     assert made["description"].startswith("Parmesan Roasted Broccoli")
     ava, _ben = (await call(hass, "get_lunches"))["kids"]
     assert ava["menus"]["2026-11-09"]["dish"] == "Create Your Own Pizza"
+    assert ava["days_off"] == [{"first": "2026-11-25", "last": "2026-11-25", "title": "No School"}]
     assert ava["menu_feed"] == {"ok": True, "error": None}
 
     # Reading it again changes nothing.
@@ -330,7 +354,7 @@ async def test_menu_feed_read_whole() -> None:
     from custom_components.mydashlight.lunch_coordinator import MenuFeedError, async_read_menu_feed
 
     whole = await async_read_menu_feed(_Session(_Chunks(FEED.encode())), FEED_URL)  # type: ignore[arg-type]
-    assert len(whole) == len(await async_read_menu_feed(_Session(_Chunks(FEED.encode(), 10**6)), FEED_URL))  # type: ignore[arg-type]
+    assert whole == await async_read_menu_feed(_Session(_Chunks(FEED.encode(), 10**6)), FEED_URL)  # type: ignore[arg-type]
     assert len(whole) > 1
     # A feed that stops partway isn't used, so no days go missing.
     with pytest.raises(MenuFeedError, match="cut short"):

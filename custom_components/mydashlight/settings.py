@@ -30,6 +30,7 @@ from .const import (
     CONF_LUNCH_CALENDAR,
     CONF_LUNCH_DEFAULTS,
     CONF_LUNCH_FEEDS,
+    CONF_LUNCH_MARKERS,
     CONF_MOM_ALIASES,
     CONF_MOM_NAME,
     CONF_MOM_NOTIFY,
@@ -93,6 +94,9 @@ class HubSettings:
     """Each kid's lunch when nobody picked, ``buy`` or ``bring``, by kid id."""
     lunch_feeds: Mapping[str, str] = field(default_factory=dict)
     """Each kid's school menu feed (an iCal address), by kid id. Kids without one aren't listed."""
+    lunch_markers: Mapping[str, str] = field(default_factory=dict)
+    """What the lunches in each kid's feed start with ("L:"), by kid id. Kids without one
+    aren't listed, and their feed's lunches are picked out by the usual labels."""
     events_calendar: str = ""
     """The shared family calendar, or empty until it's picked."""
     lunch_calendar: str = ""
@@ -155,6 +159,7 @@ class HubSettings:
             points=_points(options.get(CONF_POINTS)),
             lunch_defaults=_lunch_defaults(options.get(CONF_LUNCH_DEFAULTS), kids),
             lunch_feeds=_lunch_feeds(options.get(CONF_LUNCH_FEEDS), kids),
+            lunch_markers=_lunch_feeds(options.get(CONF_LUNCH_MARKERS), kids),
             events_calendar=str(options.get(CONF_EVENTS_CALENDAR) or ""),
             lunch_calendar=str(options.get(CONF_LUNCH_CALENDAR) or ""),
             people=People(
@@ -189,6 +194,7 @@ def _lunch_defaults(value: object, kids: tuple[KidCalendar, ...]) -> dict[str, s
 
 
 def _lunch_feeds(value: object, kids: tuple[KidCalendar, ...]) -> dict[str, str]:
+    """A text setting for each kid, by kid id, leaving out kids with none."""
     saved = value if isinstance(value, Mapping) else {}
     return {k.calendar_id: str(saved[k.calendar_id]) for k in kids if saved.get(k.calendar_id)}
 
