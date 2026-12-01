@@ -5,7 +5,7 @@ import "./board.ts";
 import type { Chore, ChoresPayload, ChoreTemplate, PointsEntry } from "./chores.ts";
 import { addDays, weekday, type LunchPayload } from "./lunch.ts";
 import { nowIn } from "./format.ts";
-import type { Plan } from "./types.ts";
+import type { OutsideItem, Plan } from "./types.ts";
 
 declare const PREVIEW_PLAN: Plan;
 
@@ -14,6 +14,53 @@ function shift(plan: Plan): Plan {
   const start = new Date(`${today}T12:00:00Z`).getTime();
   const days = plan.days.map((d, i) => ({ ...d, date: new Date(start + i * 86_400_000).toISOString().slice(0, 10) }));
   return { ...plan, days, updated: new Date(Date.now() - 60_000).toISOString() };
+}
+
+/**
+ * Two made-up outside calendars: a rec center's classes for the second kid, and a school's
+ * dress-up day. One event already added from the rec center was moved by it.
+ */
+function withOutside(plan: Plan): Plan {
+  const [, b, c] = (plan.people?.kids ?? []).map((k) => k.id);
+  const day = (n: number): string => plan.days[n]?.date ?? "";
+  if (!b || !c || !day(4)) return plan;
+  const item = (n: number, x: Partial<OutsideItem> & Pick<OutsideItem, "feed" | "key" | "title">): OutsideItem => ({
+    all_day: false,
+    start: 0,
+    end: 1440,
+    first: day(n),
+    last: day(n),
+    place: "",
+    notes: "",
+    people: [],
+    alike: 1,
+    ...x,
+  });
+  const days: Record<string, OutsideItem[]> = Object.fromEntries(plan.days.map((d) => [d.date, []]));
+  days[day(1)]!.push(
+    item(1, { feed: "rec", key: "climb-1", title: "Youth Climbing (Red)", start: 960, end: 1010, place: "Westside Rec Center", people: [b], alike: 6 }),
+  );
+  days[day(4)]!.push(
+    item(4, { feed: "school", key: "pj-day", title: "Pajama Day", all_day: true, people: [b, c], notes: "Wear your comfiest PJs to school!" }),
+  );
+  return {
+    ...plan,
+    outside: {
+      feeds: [
+        { id: "rec", name: "Westside Rec", people: [b], show: true, added: 3, ok: true },
+        { id: "school", name: "Ridgeview School", people: [b, c], show: true, added: 0, ok: true },
+      ],
+      days,
+      copies: {
+        "sat-football-google": {
+          feed: "rec",
+          feed_name: "Westside Rec",
+          gone: false,
+          moved: { was_date: day(2), was_start: 630, was_end: 750, date: day(2), start: 660, end: 780, place: null, was_place: null },
+        },
+      },
+    },
+  };
 }
 
 /** A few sample chores for the plan's kids, around today. */
@@ -213,6 +260,6 @@ function sampleLunch(plan: Plan): LunchPayload {
 
 const board = document.querySelector("mydashlight-board");
 if (board) {
-  const plan = shift(PREVIEW_PLAN);
+  const plan = withOutside(shift(PREVIEW_PLAN));
   board.backend = new PreviewBackend(plan, sampleChores(plan), sampleLunch(plan));
 }

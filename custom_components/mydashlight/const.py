@@ -176,3 +176,19 @@ ATTR_LUNCH: Final = "lunch"
 ATTR_MENU: Final = "menu"
 ATTR_DETAILS: Final = "details"
 SERVICE_SET_LUNCH_MENU: Final = "set_lunch_menu"
+
+# Outside calendars: what a school, team or club publishes, shown on the board (see outside.py).
+# A list of {"id", "name", "url", "calendar_id", "people", "match", "show"}.
+CONF_OUTSIDE: Final = "outside_calendars"
+OUTSIDE_UPDATE_MINUTES: Final = 30
+"""How often the outside calendars are read."""
+SERVICE_ADD_OUTSIDE: Final = "add_outside"
+SERVICE_REMOVE_OUTSIDE: Final = "remove_outside"
+SERVICE_SETTLE_OUTSIDE: Final = "settle_outside"
+SERVICE_ANSWER_OUTSIDE: Final = "answer_outside"
+ATTR_ADD: Final = "add"
+ATTR_FEED: Final = "feed"
+ATTR_ITEM: Final = "item"
+ATTR_TITLE: Final = "title"
+ATTR_ALIKE: Final = "alike"
+ATTR_CHOICE: Final = "choice"

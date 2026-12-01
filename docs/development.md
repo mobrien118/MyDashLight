@@ -43,6 +43,10 @@ MyDashLight is two parts in one repository:
 | `menu_feed.py` | A school's lunch menu read from its calendar feed (iCal), copied onto the lunch calendar. |
 | `lunch_coordinator.py` | Reads the lunches and days off, and saves picks and menus on the lunch calendar. |
 | `lunch_services.py` | The lunch actions: get the lunches, and save picks and menus. |
+| `ical.py` | Reads an iCal calendar: its events in a time span, with repeats, exceptions and time zones. |
+| `outside.py` | Outside calendars: their settings, the marks that link an added event to where it came from, what to change when the outside calendar moves or drops one, and what the board shows. |
+| `outside_coordinator.py` | Reads each outside calendar every half hour and keeps the events added from them in step. |
+| `outside_services.py` | The outside calendar actions: add an event, remove everything added from one, and answer the board's questions. |
 | `frontend.py` | Serves the kitchen app: the Rides sidebar item and the kitchen page. |
 | `pairing.py` | Pairs a kitchen screen: the code it shows, an admin's approval, and the sign-in it collects. |
 | `config_flow.py` | Google sign-in and the setup and options screens. |
@@ -52,7 +56,7 @@ MyDashLight is two parts in one repository:
 The modules that do the thinking (`who.py`, `shared.py`, `week.py`, `planner.py`, `board.py`,
 `payload.py`, `notes.py`, `changes.py`, `google.py`, `routes.py`, `travel.py`, `settings.py`,
 `reminders.py`, `location.py`, `chore_rules.py`, `chores.py`, `chore_points.py`, `tasks_api.py`,
-`school.py` and `menu_feed.py`) don't import Home Assistant, so they can be tested and reused on
+`school.py`, `menu_feed.py`, `ical.py` and `outside.py`) don't import Home Assistant, so they can be tested and reused on
 their own.
 
 ## Actions
@@ -87,6 +91,20 @@ time.
 Each change reads the event fresh and saves it only if nobody changed it in the meantime. If
 someone did, say on a phone at the same moment, the change is applied again on top of their edit.
 Nobody gets an update email.
+
+### Outside calendars
+
+| Action | What it does |
+| --- | --- |
+| `mydashlight.add_outside` | Adds an outside calendar's event (`feed`, `item`, from the plan's `outside`) to the family calendar for `people`, named `title`; with `alike`, every one from today on with the same title too. Answers `{"added": n}` |
+| `mydashlight.remove_outside` | Deletes every event added from one outside calendar (`feed`), from today on. Answers `{"removed": n}` |
+| `mydashlight.answer_outside` | Answers an outside calendar set to add automatically that's waiting with more than 10 events to add at once: `add` true adds them all, false leaves them off. Answers `{"added": n}` |
+| `mydashlight.settle_outside` | Answers the board's question about an added `event`: `keep` or `remove` one the outside calendar dropped, `theirs` or `ours` for one both sides changed |
+
+These are the only actions that change an event's time or place: an added event follows its
+outside calendar. A calendar set to add automatically also adds, and removes untouched events it
+dropped, by itself every half hour, never more than 10 at once. The link is in the event's private extended properties (`mydashlight_feed`,
+`mydashlight_feed_item`, and what was last synced), so it survives edits to the title and notes.
 
 ### Chores and lunch
 

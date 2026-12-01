@@ -418,3 +418,67 @@ set_people:
       example: true
       selector:
         boolean:
+add_outside:
+  fields:
+    feed:
+      required: true
+      example: 3f2a9c1b7d4e
+      selector:
+        text:
+    item:
+      required: true
+      example: "abc123@club.example|"
+      selector:
+        text:
+    people:
+      required: false
+      example: ["kid_ava"]
+      selector:
+        text:
+          multiple: true
+    title:
+      required: false
+      example: Ava Soccer
+      selector:
+        text:
+    alike:
+      required: false
+      default: false
+      selector:
+        boolean:
+remove_outside:
+  fields:
+    feed:
+      required: true
+      example: 3f2a9c1b7d4e
+      selector:
+        text:
+settle_outside:
+  fields:
+    event:
+      required: true
+      example: abc123def456
+      selector:
+        text:
+    choice:
+      required: true
+      example: keep
+      selector:
+        select:
+          options:
+            - keep
+            - remove
+            - theirs
+            - ours
+answer_outside:
+  fields:
+    feed:
+      required: true
+      example: 3f2a9c1b7d4e
+      selector:
+        text:
+    add:
+      required: true
+      default: true
+      selector:
+        boolean:

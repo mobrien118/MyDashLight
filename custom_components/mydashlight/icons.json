@@ -44,6 +44,18 @@
     },
     "set_people": {
       "service": "mdi:account-multiple-check"
+    },
+    "add_outside": {
+      "service": "mdi:calendar-import"
+    },
+    "remove_outside": {
+      "service": "mdi:calendar-remove"
+    },
+    "settle_outside": {
+      "service": "mdi:calendar-question"
+    },
+    "answer_outside": {
+      "service": "mdi:calendar-import"
     }
   }
 }

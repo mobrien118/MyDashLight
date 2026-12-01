@@ -60,6 +60,8 @@ from .google import GoogleAuthError, GoogleCalendarApi, GoogleError
 from .lookups import RoutesLookups
 from .lunch_coordinator import LunchCoordinator
 from .lunch_services import async_setup_lunch_services
+from .outside_coordinator import OutsideCoordinator
+from .outside_services import async_setup_outside_services
 from .routes import RoutesApi
 from .services import async_setup_services
 from .settings import HubSettings
@@ -81,6 +83,7 @@ class MyDashLightData:
     their own, since they're in Google Tasks."""
     chores: ChoreCoordinator
     lunch: LunchCoordinator
+    outside: OutsideCoordinator
 
 
 type MyDashLightConfigEntry = ConfigEntry[MyDashLightData]
@@ -91,6 +94,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
     async_setup_chore_services(hass)
     async_setup_lunch_services(hass)
+    async_setup_outside_services(hass)
     async_setup_websocket(hass)
     return True
 
@@ -133,7 +137,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: MyDashLightConfigEntry) 
     # Chores go to Google Tasks, so a long fill of the kids' lists never holds up a ride or
     # lunch change on the calendars.
     chores = ChoreCoordinator(hass, entry, GoogleTasksApi(websession, tokens), settings, asyncio.Lock(), lunch.school)
-    entry.runtime_data = MyDashLightData(settings, api, coordinator, notifier, reminders, lock, chores, lunch)
+    outside = OutsideCoordinator(hass, entry, api, settings, lock, websession)
+    coordinator.outside = outside
+    entry.runtime_data = MyDashLightData(settings, api, coordinator, notifier, reminders, lock, chores, lunch, outside)
 
     @callback
     def plan_updated() -> None:
@@ -162,6 +168,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: MyDashLightConfigEntry) 
     entry.async_on_unload(chores.async_add_listener(chores_updated))
     entry.async_on_unload(lambda: async_dispatcher_send(hass, SIGNAL_CHORES_UPDATED, None))
     entry.async_on_unload(lunch.async_add_listener(lunch_updated))
+    # Outside calendars go out with the plan, so a new read of them sends the plan again.
+    if settings.outside:
+        entry.async_on_unload(
+            outside.async_add_listener(lambda: async_dispatcher_send(hass, SIGNAL_PLAN_UPDATED, entry))
+        )
     entry.async_on_unload(lambda: async_dispatcher_send(hass, SIGNAL_LUNCH_UPDATED, None))
 
     async def first_reads() -> None:
@@ -169,6 +180,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: MyDashLightConfigEntry) 
         await lunch.async_refresh()
         await chores.async_refresh()
         await lunch.async_sync_feeds()
+        if settings.outside:
+            await outside.async_refresh()
 
     entry.async_create_background_task(hass, first_reads(), f"{DOMAIN}_first_reads")
 

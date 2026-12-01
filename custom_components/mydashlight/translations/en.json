@@ -85,6 +85,7 @@
         "menu_options": {
           "settings": "Names and planner timing",
           "calendars": "Calendars",
+          "outside": "Outside calendars",
           "chores": "Chore points",
           "lunch": "Lunch",
           "drive_times": "Drive times",
@@ -147,6 +148,37 @@
           "events_calendar": "The shared calendar with everyone's events.",
           "lunch_calendar": "Optional. A calendar of its own, just for MyDashLight, where it keeps each kid's school lunches (titled like \"Ava Lunch: Pizza\"). Not the family calendar.",
           "kids": "Each kid's name, as titles start with it, in the order their lanes are shown. Add other names for them under Settings."
+        }
+      },
+      "outside": {
+        "title": "Outside calendars",
+        "description": "Calendars other people publish, such as a school's, a team's or a club's. Their events show on the board, dashed and grey, and aren't on your calendar until someone taps one and adds it. Pick one to change it, or add one.",
+        "data": {
+          "outside_calendar": "Outside calendar"
+        }
+      },
+      "outside_edit": {
+        "title": "Outside calendar",
+        "description": "Paste the calendar's link (the Subscribe or iCal link the school or club gives you, ending in .ics or starting with webcal://), or pick one of your Google calendars that already shows it. Events added from it to your calendar follow it when it moves them.",
+        "data": {
+          "name": "Name",
+          "url": "Calendar link",
+          "calendar_id": "Or one of your Google calendars",
+          "people": "Who it's for",
+          "match": "Only events with (optional)",
+          "show": "Show on the board",
+          "auto": "Add automatically",
+          "delete": "Remove this outside calendar"
+        },
+        "data_description": {
+          "name": "Shown on each of its events, such as \"Westside Rec\".",
+          "url": "Leave empty when you pick a Google calendar instead.",
+          "calendar_id": "Leave empty when you paste a link instead.",
+          "people": "Its events go in these columns. Pick nobody for everyone: they go in the row across the top of each day.",
+          "match": "For a big calendar, such as a whole club's: only events whose titles contain one of these show. Leave empty to show everything.",
+          "show": "Off hides every event from it at once. Events already added to your calendar stay.",
+          "auto": "Adds its events to your calendar by itself, two weeks ahead, for who it's for. If it ever has more than 10 to add, move or remove at once, it waits and asks on the board first.",
+          "delete": "Stops showing it. Events already added to your calendar stay there as ordinary events."
         }
       },
       "drive_times": {
@@ -222,7 +254,11 @@
       "marker_no_match": "Nothing in that menu feed starts with this. Type the start of a lunch item just as the feed writes it, such as \"L:\", or leave it empty.",
       "events_calendar_required": "Pick the family calendar.",
       "lunch_on_events_calendar": "Lunches need a calendar of their own, not the family calendar.",
-      "kid_named_like_parent": "A kid can't have the same name as a parent."
+      "kid_named_like_parent": "A kid can't have the same name as a parent.",
+      "outside_two_sources": "Use either a link or a Google calendar, not both.",
+      "outside_no_source": "Paste the calendar's link, or pick one of your Google calendars.",
+      "outside_unreadable": "Couldn't read a calendar at that link. Check that it opens a calendar file in a browser.",
+      "outside_auto_people": "To add automatically, pick who it's for."
     },
     "abort": {
       "api_disabled": "The Google Calendar API is turned off in your Google Cloud project. Turn it on, then try again.",
@@ -575,6 +611,70 @@
         "overnight": {
           "name": "Overnight",
           "description": "Whether it's a stay away from home, where the parents on it start and end their rides: on for yes, off for \"Not a stay\". Leave it out to keep it as it is. Given without People, who it's for stays as it is."
+        }
+      }
+    },
+    "add_outside": {
+      "name": "Add an outside event",
+      "description": "Copies an event from an outside calendar onto the family calendar, marked so it follows the outside calendar when that moves it.",
+      "fields": {
+        "feed": {
+          "name": "Outside calendar",
+          "description": "The outside calendar's id, as the plan's outside.feeds lists it."
+        },
+        "item": {
+          "name": "Event",
+          "description": "The event's key, as the plan's outside.days lists it."
+        },
+        "people": {
+          "name": "People",
+          "description": "Who it's for, by kid or parent id."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Its title on the family calendar. Empty uses the names and the outside calendar's title."
+        },
+        "alike": {
+          "name": "All like it",
+          "description": "Also add every later event on the outside calendar with the same title."
+        }
+      }
+    },
+    "remove_outside": {
+      "name": "Remove events added from an outside calendar",
+      "description": "Deletes every event added from one outside calendar, from today on, with their rides.",
+      "fields": {
+        "feed": {
+          "name": "Outside calendar",
+          "description": "The outside calendar's id."
+        }
+      }
+    },
+    "settle_outside": {
+      "name": "Answer about an added outside event",
+      "description": "For an event the outside calendar dropped, keep or remove it. For one you both changed, use theirs or keep ours.",
+      "fields": {
+        "event": {
+          "name": "Event",
+          "description": "The Google event id of the added event."
+        },
+        "choice": {
+          "name": "Choice",
+          "description": "keep, remove, theirs or ours."
+        }
+      }
+    },
+    "answer_outside": {
+      "name": "Answer an outside calendar waiting to add events",
+      "description": "An outside calendar set to add its events automatically waits when it has more than a few to add at once. Add them all, or not now.",
+      "fields": {
+        "feed": {
+          "name": "Outside calendar",
+          "description": "The outside calendar's id."
+        },
+        "add": {
+          "name": "Add them",
+          "description": "On adds every event it's waiting to add; off leaves them off until Home Assistant restarts."
         }
       }
     }

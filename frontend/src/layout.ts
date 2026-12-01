@@ -15,6 +15,7 @@ import {
   hourLabel,
   shortDay,
 } from "./format.ts";
+import { copyFlag, copyOf, feedName, offerText, outsideCards, outsideChips } from "./outside.ts";
 import type {
   BusyBlock,
   CardLine,
@@ -107,6 +108,10 @@ export interface CardBox extends Box {
   inline?: boolean;
   /** Under way at the top of today: it started before the time shown, which is over. */
   cut?: boolean;
+  /** An added event its outside calendar changed, said under the rest. */
+  flag?: CardLine | null;
+  /** An outside calendar's event not added yet: dashed, grey, no rides. */
+  outside?: boolean;
   aria: string;
   layer?: number;
 }
@@ -242,6 +247,8 @@ export interface AllDayChip {
   canStay: string | null;
   /** What people wrote in its notes, shown on hover or a held finger: "" for none. */
   notes: string;
+  /** An outside calendar's event not added yet: tapping it offers to add it. */
+  outside?: { feed: string; key: string } | null;
 }
 
 export interface AllDayRow {
@@ -939,6 +946,8 @@ export interface CardText {
   pick: CardLine | null;
   /** Compact: the drop line is short and not about a ride, so it goes on the end of the time line. */
   inline: boolean;
+  /** An added event its outside calendar changed: "Moved by Westside Rec · was 4:30". */
+  flag?: CardLine | null;
 }
 
 /**
@@ -978,6 +987,7 @@ export function compactHeight(
   if (t.drop && !t.inline)
     h += 1 + wrapRows(t.drop.text, inner, 7, FONTS.line) * 16;
   if (t.pick) h += 2 + wrapRows(t.pick.text, inner, 7, FONTS.line) * 16;
+  if (t.flag) h += 2 + wrapRows(t.flag.text, inner, 7, FONTS.line) * 16;
   return Math.ceil(h) + 1;
 }
 
@@ -1050,7 +1060,24 @@ export function layout(
   let y = 0;
   plan.days.forEach((day, di) => {
     const base = di * 1440;
-    const events = new Map(day.events.map((e) => [e.id, e]));
+    // Outside calendars' events for the kids go in their columns like activities, with no rides.
+    const extra = outsideCards(plan, day, kids);
+    const full: PlanDay = extra.events.length
+      ? {
+          ...day,
+          events: [...day.events, ...extra.events],
+          kids: Object.fromEntries(
+            [...new Set([...Object.keys(day.kids), ...Object.keys(extra.items)])].map((k) => [
+              k,
+              {
+                name: day.kids[k]?.name ?? kidName(plan, k),
+                items: [...(day.kids[k]?.items ?? []), ...(extra.items[k] ?? [])],
+              },
+            ]),
+          ),
+        }
+      : day;
+    const events = new Map(full.events.map((e) => [e.id, e]));
     const target = (id: string | null | undefined): Target | null =>
       id && events.has(id) ? { day: day.date, event: id } : null;
     const problems = problemCount(day);
@@ -1088,7 +1115,7 @@ export function layout(
     const top = y + head.h + PAD;
 
     const outings = drivers.flatMap((d) => day.drivers[d]?.outings ?? []);
-    if (!count && !outings.length) {
+    if (!count && !outings.length && !extra.events.length) {
       board.empties.push({
         key: day.date,
         y: top,
@@ -1117,7 +1144,7 @@ export function layout(
             },
             pick: null,
           }
-        : wrap && !e.own
+        : wrap && !e.own && !e.outside
           ? compactLines(e.lines)
           : e.lines;
       const going = mine ? alongNames(plan, e) : [];
@@ -1127,14 +1154,16 @@ export function layout(
           : spanText(e) +
             (e.arrive_by != null ? ` · arrive ${clock(e.arrive_by)}` : "") +
             leaveText(e)) + (going.length ? ` · with ${andList(going)}` : "");
+      const copy = copyOf(plan, e);
       return {
         who,
         mine,
-        title: shortTitle(e.title, who),
+        title: e.outside ? e.title : shortTitle(e.title, who),
         time,
         drop: ln.drop,
         pick: ln.pick,
         inline: wrap && foldsIntoTime(ln, e.attending === false),
+        flag: copy ? copyFlag(copy) : null,
       };
     };
     const cardHeight = (
@@ -1180,6 +1209,8 @@ export function layout(
         showPick: !!ln.pick && (wrap || h >= 74),
         wrap,
         inline: t.inline,
+        flag: t.flag ?? null,
+        outside: !!e.outside,
         aria:
           `${who}, ${e.title} ${e.takes != null ? `any time from ${clock(e.start)} to ${clock(e.end)}` : spanText(e).replace("–", " to ")}. ` +
           (e.attending === false && !ln.drop ? "Not attending. " : "") +
@@ -1243,7 +1274,7 @@ export function layout(
     if (!compact) {
       let lo = Infinity;
       let hi = -Infinity;
-      for (const e of day.events) {
+      for (const e of full.events) {
         // Something running in from the day before or on past midnight (a sleepover, say) only
         // shows its edge inside the day, so the hours shown don't stretch to midnight for it.
         if (e.start <= 0 && e.end >= 1440) continue;
@@ -1287,7 +1318,7 @@ export function layout(
       // doesn't take a screenful of empty rows. Everything else keeps its true spacing.
       const folds = foldsFor(
         heldSpans(
-          day,
+          full,
           drivers,
           ownSpan,
           day.date === today.date ? today.minutes : null,
@@ -1324,7 +1355,7 @@ export function layout(
         const c = col.get(kid)!;
         const color = colors.get(kid)!;
         const items: { item: KidItem; s: number; en: number }[] = (
-          day.kids[kid]?.items ?? []
+          full.kids[kid]?.items ?? []
         )
           .filter((it) => it.start != null && it.end != null && !above(it.end))
           .map((it) => ({ item: it, s: n(it.start), en: n(it.end) }));
@@ -1763,7 +1794,7 @@ export function layout(
     const items: Item[] = [];
     for (const kid of kids) {
       const c = col.get(kid)!;
-      for (const it of day.kids[kid]?.items ?? []) {
+      for (const it of full.kids[kid]?.items ?? []) {
         if (it.start == null) continue;
         if (it.type === "act") {
           const e = events.get(it.event ?? "");
@@ -2225,6 +2256,23 @@ export function attention(
   let later = 0;
   let laterUnassigned = 0;
   const limit = now.minutes + hours * 60;
+  // An outside calendar that adds by itself wanted to add more than it does at once.
+  for (const f of plan.outside?.feeds ?? []) {
+    if (!f.waiting) continue;
+    problems++;
+    const first = f.waiting_first;
+    items.push({
+      key: `outside-waiting|${f.id}`,
+      tone: "unassigned",
+      title: `${f.name} wants to add ${f.waiting} events`,
+      body: `That’s more than it adds at once, so none are on your calendar yet${first ? `. The first is ${first.title}, ${shortDay(first.date)}` : ""}.`,
+      target: null,
+      suggestions: [
+        { id: `outside|add|${f.id}`, label: "Add them", note: `All ${f.waiting} go on your calendar` },
+        { id: `outside|notnow|${f.id}`, label: "Not now", note: "Stops asking about these" },
+      ],
+    });
+  }
   for (const day of plan.days) {
     const ahead = daysBetween(now.date, day.date);
     const pre = ahead === 0 ? "" : `${shortDay(day.date)} · `;
@@ -2342,6 +2390,42 @@ export function attention(
         pick: { day: day.date, id: u.id },
       });
     }
+    // Events added from an outside calendar that it dropped, or that both sides changed.
+    const asked = new Set<string>();
+    for (const e of day.events) {
+      const copy = copyOf(plan, e);
+      if (!copy || (!copy.gone && !copy.offer) || asked.has(e.event_id) || !soon(e.start)) continue;
+      asked.add(e.event_id);
+      problems++;
+      const what = `${ownerName(plan, e)}’s ${e.title}`;
+      const id = (choice: string): string => `outside|${choice}|${e.event_id}`;
+      if (copy.gone) {
+        items.push({
+          key: `${day.date}|outside-gone|${e.event_id}`,
+          tone: "unassigned",
+          title: `${pre}${copy.feed_name} dropped ${what}`,
+          body: "It isn’t on their calendar any more, so it may be cancelled. It’s still on yours.",
+          target: target(e.id),
+          suggestions: [
+            { id: id("remove"), label: "Remove it from ours", note: "Its rides go too" },
+            { id: id("keep"), label: "Keep it", note: "Stops asking" },
+          ],
+        });
+      } else if (copy.offer) {
+        const theirs = offerText(copy.offer);
+        items.push({
+          key: `${day.date}|outside-offer|${e.event_id}`,
+          tone: "unassigned",
+          title: `${pre}${copy.feed_name} changed ${what}`,
+          body: `They have it ${theirs || "somewhere new"}, but yours was changed too, so it was left as you had it.`,
+          target: target(e.id),
+          suggestions: [
+            { id: id("theirs"), label: "Use theirs", note: theirs ? `Moves it to ${theirs}` : "Takes their change" },
+            { id: id("ours"), label: "Keep ours", note: `Stays at ${clock(e.start)}` },
+          ],
+        });
+      }
+    }
     for (const e of day.events) {
       if (!e.problems.length || !soon(e.start)) continue;
       items.push({
@@ -2413,6 +2497,20 @@ export function allDayRow(
       stay: null,
       canStay: null,
       notes: u.notes ?? "",
+    })),
+    // Outside calendars' events for nobody's column, or all day: dashed, last.
+    ...outsideChips(plan, day, kidIds(plan)).map((o) => ({
+      key: `${day.date}|outside|${o.feed}|${o.key}`,
+      title: o.all_day ? o.title : `${clock(o.start)} ${o.title}`,
+      note: feedName(plan, o.feed),
+      color: colorOf(o.people),
+      cancelled: false,
+      warn: false,
+      pick: null,
+      stay: null,
+      canStay: null,
+      notes: "",
+      outside: { feed: o.feed, key: o.key },
     })),
   ];
   if (!chips.length) return null;

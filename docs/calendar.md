@@ -141,6 +141,7 @@ Travel: 25 min
 | Travel | Minutes, such as 25 min | Use the computed drive time |
 | Attending | no, when the kid isn't going this time | They're going |
 | Takes | Minutes, such as 10 min, on a parent's own event | A set time. With it, the event is an errand: that long, any time between its start and end |
+| From | The outside calendar it was added from. MyDashLight writes it when you add one from the board, and it's only there for people to read: the link that keeps it in step is hidden. See [Outside calendars](outside-calendars.md) | It wasn't added from an outside calendar |
 
 Riders on the Drop-off line leave home in the same car, so the driver can go on to their own
 drop-offs without coming home for them. Riders on the Pick-up line come along to fetch the kid. A

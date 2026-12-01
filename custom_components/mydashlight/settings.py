@@ -39,6 +39,7 @@ from .const import (
     CONF_NO_ADDRESS_TRAVEL,
     CONF_NO_DRIVER_ALERTS,
     CONF_NO_DRIVER_HOURS,
+    CONF_OUTSIDE,
     CONF_PLANNER,
     CONF_POINTS,
     CONF_POINTS_DEFAULT,
@@ -58,6 +59,7 @@ from .const import (
     NOTIFY_OFF,
 )
 from .notes import DriverDirectory
+from .outside import OutsideFeed, feeds_from
 from .planner import PlannerSettings
 from .week import CalendarRoles, KidCalendar
 from .who import People
@@ -103,6 +105,8 @@ class HubSettings:
     """The calendar the kids' lunches are kept on, or empty when there's none."""
     people: People = field(default_factory=People)
     """Who's who, for reading the names at the start of each title."""
+    outside: tuple[OutsideFeed, ...] = ()
+    """Outside calendars (a school's, a team's), shown on the board, in the order set up."""
 
     @property
     def driver_names(self) -> Mapping[str, str]:
@@ -168,6 +172,7 @@ class HubSettings:
                 aliases=aliases,
                 all_kids=_names(options.get(CONF_ALL_KIDS)),
             ),
+            outside=feeds_from(options.get(CONF_OUTSIDE), [*(k.calendar_id for k in kids), *DRIVERS]),
         )
 
 

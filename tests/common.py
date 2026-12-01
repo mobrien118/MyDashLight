@@ -101,6 +101,8 @@ class FakeGoogle:
         """(calendar id, body) for each event added."""
         self.deleted: list[tuple[str, str]] = []
         """(calendar id, event id) for each event deleted."""
+        self.trash: dict[str, list[dict[str, Any]]] = {}
+        """Deleted events, which Google lists as cancelled with showDeleted."""
         self.tasks = FakeTasks(aioclient_mock)
         self._listed: dict[str, list[dict[str, Any]]] | None = None
 
@@ -164,6 +166,14 @@ class FakeGoogle:
                     status=HTTPStatus.BAD_REQUEST,
                     json=_error(400, "cannotUseDefaultRemindersAndSpecifyOverride", message),
                 )
+        if "extendedProperties" in data:
+            # Like Google, PATCH merges the private properties into the event's.
+            private = {**((item.get("extendedProperties") or {}).get("private") or {})}
+            private.update((data["extendedProperties"] or {}).get("private") or {})
+            data["extendedProperties"] = {"private": private}
+        for key in ("start", "end"):
+            if key in data:
+                data[key] = {k: v for k, v in data[key].items() if v is not None}
         self.patches.append((cal_id, event_id, headers["If-Match"], sent))
         old = item.get("description") or ""
         if event_id in self.series.get(cal_id, {}):
@@ -200,6 +210,7 @@ class FakeGoogle:
             )
         self.events[cal_id].remove(item)
         self.deleted.append((cal_id, event_id))
+        self.trash.setdefault(cal_id, []).append({**item, "status": "cancelled"})
         return AiohttpClientMockResponse(method, url, status=HTTPStatus.NO_CONTENT)
 
     async def _handle(self, method: str, url: URL, data: Any) -> AiohttpClientMockResponse:
@@ -217,7 +228,13 @@ class FakeGoogle:
         if cal_id not in self.events and cal_id not in self.errors and cal_id not in {c["id"] for c in self.calendars}:
             return AiohttpClientMockResponse(method, url, status=HTTPStatus.NOT_FOUND, json=_error(404, "notFound"))
         listed = self._listed if self._listed is not None else self.events
-        return self._reply(method, url, cal_id, listed.get(cal_id, []))
+        items = listed.get(cal_id, [])
+        if url.query.get("showDeleted") == "true":
+            items = [*items, *self.trash.get(cal_id, [])]
+        if marked := url.query.get("privateExtendedProperty"):
+            key, _, value = marked.partition("=")
+            items = [i for i in items if ((i.get("extendedProperties") or {}).get("private") or {}).get(key) == value]
+        return self._reply(method, url, cal_id, items)
 
     def _reply(self, method: str, url: URL, key: str, items: list[dict[str, Any]]) -> AiohttpClientMockResponse:
         if key in self.errors:

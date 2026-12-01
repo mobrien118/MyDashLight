@@ -7,6 +7,7 @@ from datetime import timedelta
 import logging
 import re
 from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
@@ -66,6 +67,7 @@ from .const import (
     CONF_NO_ADDRESS_TRAVEL,
     CONF_NO_DRIVER_ALERTS,
     CONF_NO_DRIVER_HOURS,
+    CONF_OUTSIDE,
     CONF_PLANNER,
     CONF_POINTS,
     CONF_POINTS_DEFAULT,
@@ -92,8 +94,11 @@ from .const import (
     TITLE,
 )
 from .google import CalendarInfo, GoogleApiDisabled, GoogleAuthError, GoogleCalendarApi, GoogleError, StaticToken
+from .ical import FeedError
 from .lunch_coordinator import MenuFeedError, async_read_menu_feed
 from .menu_feed import FeedEvent, marker_core, marker_matches, webcal_to_https
+from .outside import HORIZON_DAYS, OutsideFeed
+from .outside_coordinator import async_fetch_feed
 from .routes import Place, RoutesApi, RoutesError, RoutesKeyError, RoutesNoRoute, RoutesQuotaError
 from .settings import HubSettings, kid_id
 
@@ -375,6 +380,32 @@ class MyDashLightConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
 
 
 CONF_BRING_BY_DEFAULT = "bring_by_default"
+CONF_OUTSIDE_PICK = "outside_calendar"
+CONF_OUTSIDE_URL = "url"
+CONF_OUTSIDE_CALENDAR = "calendar_id"
+CONF_OUTSIDE_PEOPLE = "people"
+CONF_OUTSIDE_MATCH = "match"
+CONF_OUTSIDE_SHOW = "show"
+CONF_OUTSIDE_AUTO = "auto"
+CONF_OUTSIDE_DELETE = "delete"
+_ADD = "__add__"
+
+
+def _outside_label(feed: OutsideFeed, people: Mapping[str, str]) -> str:
+    """How an outside calendar is listed: "Westside Rec · For Ben · only “Red” · hidden"."""
+    who = " & ".join(people.get(p, p) for p in feed.people) or "Everyone"
+    parts = [feed.name, f"For {who}"]
+    if feed.match:
+        parts.append("only " + ", ".join(f"“{m}”" for m in feed.match))
+    if feed.auto:
+        parts.append("adds automatically")
+    if not feed.show:
+        parts.append("hidden")
+    return " · ".join(parts)
+
+
+def _calendar_name(calendars: list[CalendarInfo], cal_id: str) -> str:
+    return next((c.name for c in calendars if c.id == cal_id), "Outside calendar")
 
 
 class MyDashLightOptionsFlow(OptionsFlowWithReload):
@@ -384,10 +415,13 @@ class MyDashLightOptionsFlow(OptionsFlowWithReload):
 
     def __init__(self) -> None:
         self._calendars: list[CalendarInfo] = []
+        self._outside: str | None = None
+        """The outside calendar being changed, by id, or "" for a new one."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(
-            step_id="init", menu_options=["settings", "calendars", "chores", "lunch", "drive_times", "reminders"]
+            step_id="init",
+            menu_options=["settings", "calendars", "outside", "chores", "lunch", "drive_times", "reminders"],
         )
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -674,6 +708,111 @@ class MyDashLightOptionsFlow(OptionsFlowWithReload):
             shown = user_input.get(marker_label) if user_input is not None else settings.lunch_markers.get(kid)
             schema[vol.Optional(marker_label, description={"suggested_value": shown or ""})] = TextSelector()
         return self.async_show_form(step_id="lunch", data_schema=vol.Schema(schema), errors=errors)
+
+    async def async_step_outside(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The outside calendars set up so far, to pick one to change, or add one."""
+        feeds = HubSettings.from_options(self.config_entry.options).outside
+        if user_input is not None or not feeds:
+            picked = (user_input or {}).get(CONF_OUTSIDE_PICK, _ADD)
+            self._outside = "" if picked == _ADD else str(picked)
+            return await self.async_step_outside_edit()
+        people = dict((pid, name) for name, pid in _people(self.config_entry.options))
+        choices = [SelectOptionDict(value=f.id, label=_outside_label(f, people)) for f in feeds]
+        choices.append(SelectOptionDict(value=_ADD, label="+ Add an outside calendar"))
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_OUTSIDE_PICK): SelectSelector(
+                    SelectSelectorConfig(options=choices, mode=SelectSelectorMode.LIST)
+                )
+            }
+        )
+        return self.async_show_form(step_id="outside", data_schema=schema)
+
+    async def async_step_outside_edit(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """One outside calendar: its name, its link or Google calendar, who it's for, which of
+        its events to keep, and whether it's shown on the board."""
+        if not self._calendars:
+            runtime = getattr(self.config_entry, "runtime_data", None)
+            if runtime is None:
+                return self.async_abort(reason="not_loaded")
+            calendars, reason = await _list_calendars(runtime.api)
+            if calendars is None:
+                return self.async_abort(reason=reason or "cannot_connect")
+            self._calendars = calendars
+        options = self.config_entry.options
+        saved = [f for f in options.get(CONF_OUTSIDE) or [] if isinstance(f, Mapping)]
+        current: Mapping[str, Any] = next((f for f in saved if f.get("id") == self._outside), {})
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            rest = [f for f in saved if f.get("id") != self._outside]
+            if user_input.get(CONF_OUTSIDE_DELETE) and current:
+                return self.async_create_entry(data={**options, CONF_OUTSIDE: rest})
+            url = webcal_to_https(str(user_input.get(CONF_OUTSIDE_URL) or ""))
+            cal = str(user_input.get(CONF_OUTSIDE_CALENDAR) or "")
+            if url and cal:
+                errors["base"] = "outside_two_sources"
+            elif not url and not cal:
+                errors["base"] = "outside_no_source"
+            elif user_input.get(CONF_OUTSIDE_AUTO) and not user_input.get(CONF_OUTSIDE_PEOPLE):
+                errors[CONF_OUTSIDE_PEOPLE] = "outside_auto_people"
+            elif url and not re.match(r"^https?://\S+$", url, re.IGNORECASE):
+                errors[CONF_OUTSIDE_URL] = "feed_not_web"
+            elif url and url != current.get("url"):
+                tz = dt_util.get_default_time_zone()
+                start = dt_util.start_of_local_day()
+                try:
+                    await async_fetch_feed(
+                        async_get_clientsession(self.hass), url, start, start + timedelta(days=HORIZON_DAYS), tz
+                    )
+                except FeedError as err:
+                    _LOGGER.warning("Couldn't read the outside calendar %s: %s", url, err)
+                    errors[CONF_OUTSIDE_URL] = "outside_unreadable"
+            if not errors:
+                feed = OutsideFeed(
+                    id=str(current.get("id") or uuid4().hex[:12]),
+                    name=" ".join(str(user_input.get(CONF_NAME) or "").split()) or _calendar_name(self._calendars, cal),
+                    url="" if cal else url,
+                    calendar_id=cal,
+                    people=tuple(user_input.get(CONF_OUTSIDE_PEOPLE) or []),
+                    match=tuple(
+                        m for m in (" ".join(str(x).split()) for x in user_input.get(CONF_OUTSIDE_MATCH) or []) if m
+                    ),
+                    show=bool(user_input.get(CONF_OUTSIDE_SHOW, True)),
+                    auto=bool(user_input.get(CONF_OUTSIDE_AUTO, False)),
+                )
+                kept = [feed.as_option() if f.get("id") == feed.id else f for f in saved]
+                if feed.id not in {f.get("id") for f in saved}:
+                    kept.append(feed.as_option())
+                return self.async_create_entry(data={**options, CONF_OUTSIDE: kept})
+            current = {**current, **user_input, "url": user_input.get(CONF_OUTSIDE_URL) or "", "calendar_id": cal}
+        settings = HubSettings.from_options(options)
+        skip = {settings.events_calendar, settings.lunch_calendar}
+        people = [SelectOptionDict(value=pid, label=name) for name, pid in _people(options)]
+        # Kids first, as on the board.
+        people = people[2:] + people[:2]
+        schema: dict[vol.Marker, Any] = {
+            vol.Required(CONF_NAME, default=str(current.get("name") or "")): _NAME,
+            vol.Optional(CONF_OUTSIDE_URL, description={"suggested_value": current.get("url") or ""}): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.URL)
+            ),
+            vol.Optional(
+                CONF_OUTSIDE_CALENDAR, description={"suggested_value": current.get("calendar_id") or None}
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=[SelectOptionDict(value=c.id, label=c.name) for c in self._calendars if c.id not in skip],
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional(CONF_OUTSIDE_PEOPLE, default=list(current.get("people") or [])): SelectSelector(
+                SelectSelectorConfig(options=people, multiple=True, mode=SelectSelectorMode.LIST)
+            ),
+            vol.Optional(CONF_OUTSIDE_MATCH, default=list(current.get("match") or [])): _NAMES,
+            vol.Required(CONF_OUTSIDE_SHOW, default=bool(current.get("show", True))): BooleanSelector(),
+            vol.Required(CONF_OUTSIDE_AUTO, default=bool(current.get("auto", False))): BooleanSelector(),
+        }
+        if self._outside:
+            schema[vol.Optional(CONF_OUTSIDE_DELETE, default=False)] = BooleanSelector()
+        return self.async_show_form(step_id="outside_edit", data_schema=vol.Schema(schema), errors=errors)
 
     async def _check_routes_key(self, key: str) -> dict[str, str]:
         """Try the key with one short lookup from home to home."""

@@ -34,6 +34,7 @@ from .week import DayInput, EventRef, WeekInput, build_week, window
 
 if TYPE_CHECKING:
     from . import MyDashLightConfigEntry
+    from .outside_coordinator import OutsideCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -90,6 +91,8 @@ class MyDashLightCoordinator(DataUpdateCoordinator[PlanData]):
         self.settings = settings
         self.lookups = lookups
         self._unavailable: set[str] = set()
+        self.outside: OutsideCoordinator | None = None
+        """The outside calendars, which go out with the plan."""
         self._saved: dict[tuple[str, str], tuple[EventNotes, float]] = {}
         """Notes this saved lately, by calendar and event id, with when (monotonic seconds)."""
 
@@ -209,6 +212,10 @@ class MyDashLightCoordinator(DataUpdateCoordinator[PlanData]):
             event_id: {"people": list(people), "from_notes": noted}
             for event_id, (people, noted) in self.data.split.who.items()
         }
+        # Outside calendars (a school's, a team's): their events not added yet, and the marks on
+        # the ones that were (MyDashLight 0.30 and later). Left out when none are set up.
+        if self.outside is not None and (outside := self.outside.payload()) is not None:
+            out["outside"] = outside
         error = None if self.last_update_success or self.last_exception is None else str(self.last_exception)
         out["status"] = {"ok": self.last_update_success, "error": error}
         return out

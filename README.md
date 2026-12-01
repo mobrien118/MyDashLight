@@ -34,7 +34,9 @@ and when the kid needs to be there.
 ![Changing a ride](https://raw.githubusercontent.com/mobrien118/MyDashLight/main/docs/images/ride-editor.png)
 
 It also handles parents' own appointments and errands, hotel stays, carpools, kids who aren't
-going this time, and events that run over several days.
+going this time, and events that run over several days. A school's, a team's or a club's own
+calendar can show on the board too, dashed until you add an event to yours with one tap; if
+they move it later, yours moves with it.
 
 ### Keeps the chores
 
@@ -87,6 +89,7 @@ The [setup guide](docs/setup.md) goes from nothing to a working kitchen screen:
 | [The family calendar](docs/calendar.md) | How to title events, ride details in event notes, stays, errands and drive times |
 | [The kitchen app](docs/kitchen-app.md) | The rides board, changing rides, pairing a screen and screen settings |
 | [Chores and points](docs/chores.md) | Chore templates in Google Tasks, checking off, and how points are counted |
+| [Outside calendars](docs/outside-calendars.md) | Showing a school's, a team's or a club's calendar on the board, adding its events, and keeping them in step |
 | [Lunch](docs/lunch.md) | The lunch calendar, school menu feeds and Buy or Bring picks |
 | [Reminders](docs/reminders.md) | Phone reminders, Google Calendar reminders and "is the driver on their way" |
 | [Raspberry Pi kitchen screen](kiosk/README.md) | Turning a Pi and any screen into the kitchen display |
