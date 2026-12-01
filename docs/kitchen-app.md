@@ -8,7 +8,9 @@ holds their trips out of the house, with dots for who's in the car, and their bu
 
 Along the top are the clock, the next trip (who leaves when, and where to), and each person's
 heading: a kid's points this week and today's Buy or Bring lunch, a parent's trips and driving time
-for the week. The board has two views, switched at the top:
+for the week. The board has two views, switched by the button in its top-left corner, above the
+times. The button shows what a tap does: in Compact it says **Expand**, with arrows pointing apart,
+and opens Timeline; in Timeline it says **Condense**, with arrows pointing together, and goes back.
 
 - **Compact**, the default, drops the time scale: everything sits in start order, with each trip's
   stops listed. Nothing is cut off: long titles wrap onto a second line, and each card and trip is

@@ -520,6 +520,45 @@ export const styles = css`
     height: 56px;
     background: var(--bg);
   }
+  /* The view switch, in the corner above the times. */
+  .corner {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 60px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .narrow .corner {
+    height: 66px;
+  }
+  .view-toggle {
+    width: 54px;
+    height: 50px;
+    padding: 0;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgba(28, 30, 34, 0.12);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+  }
+  .view-toggle:active {
+    background: var(--control);
+    box-shadow: none;
+  }
+  .vt-label {
+    font-size: 10.5px;
+    line-height: 12px;
+    font-weight: 700;
+  }
   .col-head {
     position: absolute;
     top: 0;
