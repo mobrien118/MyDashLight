@@ -217,7 +217,7 @@
       },
       "lunch": {
         "title": "Lunch",
-        "description": "Each school day a kid hasn't picked Bring or Buy on the Lunch tab, they get their default. Picks are saved at the end of the notes of the kid's lunch that day, an all-day event on the lunch calendar such as \"Ava Lunch: Pizza\". Days off are \"No School\" all-day events on the family calendar.\n\n**Menu feeds:** if a kid's school publishes its lunch menu as a calendar to subscribe to, paste its iCal address in their box (an address ending in .ics, or starting with webcal://, often under the calendar's ICAL or Subscribe button). MyDashLight reads it every few hours and adds each day's lunch to the lunch calendar as an all-day event, such as \"Ava Lunch: …\". Menus changed by hand are left alone. Leave a box empty for none; kids at the same school can use the same address.",
+        "description": "Each school day a kid hasn't picked Bring or Buy on the Lunch tab, they get their default. Picks are saved at the end of the notes of the kid's lunch that day, an all-day event on the lunch calendar such as \"Ava Lunch: Pizza\". Days off are \"No School\" all-day events on the family calendar.\n\n**Menu feeds:** if a kid's school publishes its lunch menu as a calendar to subscribe to, paste its iCal address in their box (an address ending in .ics, or starting with webcal://, often under the calendar's ICAL or Subscribe button). MyDashLight reads it every few hours and adds each day's lunch to the lunch calendar as an all-day event, such as \"Ava Lunch: …\". Days the feed says there's no school are added as \"Ava No School\". Menus changed by hand are left alone. Leave a box empty for none; kids at the same school can use the same address.\n\n**Lunches start with** (optional): if the feed has more than lunch in it (breakfast, or a whole school calendar), type what its lunch items start with, such as \"L:\" or \"Lunch -\", and only those are copied. Left empty, items labelled \"L:\" or \"Lunch:\" are lunch, \"B:\" or \"Breakfast:\" are skipped, and unlabelled items count as lunch only in a feed that labels none. Two lunches on one day show joined, \"Pizza / Tacos\".",
         "data": {
           "bring_by_default": "Bring lunch by default"
         },
@@ -251,6 +251,7 @@
       "cannot_connect": "Couldn't reach Google. Try again in a few minutes.",
       "feed_not_web": "That isn't a web address. It should start with https:// or webcal://.",
       "feed_unreadable": "Couldn't read a calendar feed at that address. Check that it opens a calendar file in a browser.",
+      "marker_no_match": "Nothing in that menu feed starts with this. Type the start of a lunch item just as the feed writes it, such as \"L:\", or leave it empty.",
       "events_calendar_required": "Pick the family calendar.",
       "lunch_on_events_calendar": "Lunches need a calendar of their own, not the family calendar.",
       "kid_named_like_parent": "A kid can't have the same name as a parent.",
