@@ -101,3 +101,17 @@ test("Needs attention asks about an added event the outside calendar dropped or 
   );
   assert.equal(asked!.suggestions[0]!.note, "Moves it to 7:00");
 });
+
+test("an outside calendar waiting to add a lot at once asks first", () => {
+  const plan = withOutside([]);
+  plan.outside!.feeds[0] = { ...plan.outside!.feeds[0]!, auto: true, waiting: 14, waiting_first: { title: "Climbing", date: SECOND } };
+  const now = { date: FIRST, minutes: 16 * 60 };
+  const att = attention(plan, now);
+  assert.equal(att.problems, attention(base, now).problems + 1);
+  const it = att.items.find((i) => i.key === "outside-waiting|rec");
+  assert.equal(it?.title, "Westside Rec wants to add 14 events");
+  assert.deepEqual(
+    it!.suggestions.map((s) => s.id),
+    ["outside|add|rec", "outside|notnow|rec"],
+  );
+});

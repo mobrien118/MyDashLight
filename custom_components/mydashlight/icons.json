@@ -53,6 +53,9 @@
     },
     "settle_outside": {
       "service": "mdi:calendar-question"
+    },
+    "answer_outside": {
+      "service": "mdi:calendar-import"
     }
   }
 }

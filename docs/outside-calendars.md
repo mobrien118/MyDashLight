@@ -17,7 +17,8 @@ Press **Configure** on the MyDashLight integration and pick **Outside calendars*
 | **Or one of your Google calendars** | Instead of a link, a calendar already in your Google account, such as one you subscribed to there. Use one or the other. |
 | **Who it's for** | The kids (or parents) whose columns its events go in. Leave it empty for everyone: then its events go in the row across the top of each day. |
 | **Only events with** | Optional. One word or phrase per line; only events whose title has one of them show. A gym that lists every class in the building needs this, such as `(Red)` for one kid's level. |
-| **Show on the board** | Turn it off to hide the whole calendar for a while. Nothing added from it changes. |
+| **Show on the board** | Turn it off to hide the whole calendar for a while. Nothing added from it changes, and one set to add automatically stops adding. |
+| **Add automatically** | Add its events to your calendar by itself, instead of waiting for a tap. Needs **Who it's for**. See [Adding automatically](#adding-automatically). |
 
 Setting a calendar up is configuration, so it lives in Home Assistant. Everything that changes
 your family calendar, adding events or removing them, is done on the board.
@@ -33,6 +34,28 @@ start with) and check the name it gets, "Ben Youth Climbing (Red)" by default. W
 more events with the same title from today on, **All N like it** adds those too (up to four months
 ahead). Once added, it's an ordinary event: it gets rides, reminders and everything else, and its
 dashed card goes away.
+
+## Adding automatically
+
+Some calendars you'd add every event from anyway, like a team's games. Turn on **Add
+automatically** and MyDashLight adds its events (the ones the filter keeps) for the next two
+weeks, a few more each day, named for who it's for: "Ben 1st/2nd Grade (Red) Practice". They're
+ordinary events, kept in step the same way as ones you add by tap. On top of that:
+
+- **An event it drops** that nobody touched (no driver or other ride settings, not moved by you)
+  is removed from your calendar too. One you did change is asked about, as below.
+- **An event you delete** in Google Calendar isn't added back. Google keeps deleted events for a
+  while, hidden link and all, which is how MyDashLight knows.
+
+In case a calendar goes wrong and fills up with junk, it never adds, removes or moves more than
+10 events at once by itself. Over that, nothing changes, and Needs attention asks instead:
+
+- "Westside Rec wants to add 40 events": **Add them** or **Not now**. Not now leaves those off
+  until Home Assistant restarts; new ones after that are added as usual.
+- Too many dropped at once: each one is asked about, as below.
+- Too many moved at once: each one stays put, and is asked about as "Use theirs / Keep ours".
+
+Turning **Add automatically** off stops adding; what's on your calendar stays.
 
 ## Keeping added events in step
 
@@ -50,7 +73,7 @@ Every half hour MyDashLight reads each outside calendar again:
   by Westside Rec · was 4:30" until the event is over. The name, rides and notes you set stay.
 - **You changed it too**: yours is left as you had it, and **Needs attention** asks: "Use theirs"
   or "Keep ours". Keeping yours stops asking until they change it again.
-- **It dropped the event**: nothing is deleted. Its card says "Not on Westside Rec any more", and
+- **It dropped the event**: nothing is deleted (unless it adds automatically and nobody touched the event). Its card says "Not on Westside Rec any more", and
   Needs attention asks: "Remove it from ours" or "Keep it".
 - **It couldn't be read** (the site is down, say): nothing added from it is changed or flagged until
   it can be read again, and the board keeps showing what it showed last.
@@ -62,7 +85,8 @@ hand, before MyDashLight read the calendar, are left alone.
 
 Open any event added from an outside calendar and tap **Remove all N added from Westside Rec**,
 then tap again to confirm. It deletes every one from today on; past ones stay. They show dashed
-again, so you can add back the ones you want. Nothing is ever added back by itself.
+again, so you can add back the ones you want. Nothing is ever added back by itself, even from a
+calendar set to add automatically.
 
 Deleting an outside calendar in Configure leaves everything added from it on your calendar, as
 ordinary events.

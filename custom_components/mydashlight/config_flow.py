@@ -381,6 +381,7 @@ CONF_OUTSIDE_CALENDAR = "calendar_id"
 CONF_OUTSIDE_PEOPLE = "people"
 CONF_OUTSIDE_MATCH = "match"
 CONF_OUTSIDE_SHOW = "show"
+CONF_OUTSIDE_AUTO = "auto"
 CONF_OUTSIDE_DELETE = "delete"
 _ADD = "__add__"
 
@@ -391,6 +392,8 @@ def _outside_label(feed: OutsideFeed, people: Mapping[str, str]) -> str:
     parts = [feed.name, f"For {who}"]
     if feed.match:
         parts.append("only " + ", ".join(f"“{m}”" for m in feed.match))
+    if feed.auto:
+        parts.append("adds automatically")
     if not feed.show:
         parts.append("hidden")
     return " · ".join(parts)
@@ -733,6 +736,8 @@ class MyDashLightOptionsFlow(OptionsFlowWithReload):
                 errors["base"] = "outside_two_sources"
             elif not url and not cal:
                 errors["base"] = "outside_no_source"
+            elif user_input.get(CONF_OUTSIDE_AUTO) and not user_input.get(CONF_OUTSIDE_PEOPLE):
+                errors[CONF_OUTSIDE_PEOPLE] = "outside_auto_people"
             elif url and not re.match(r"^https?://\S+$", url, re.IGNORECASE):
                 errors[CONF_OUTSIDE_URL] = "feed_not_web"
             elif url and url != current.get("url"):
@@ -756,6 +761,7 @@ class MyDashLightOptionsFlow(OptionsFlowWithReload):
                         m for m in (" ".join(str(x).split()) for x in user_input.get(CONF_OUTSIDE_MATCH) or []) if m
                     ),
                     show=bool(user_input.get(CONF_OUTSIDE_SHOW, True)),
+                    auto=bool(user_input.get(CONF_OUTSIDE_AUTO, False)),
                 )
                 kept = [feed.as_option() if f.get("id") == feed.id else f for f in saved]
                 if feed.id not in {f.get("id") for f in saved}:
@@ -785,6 +791,7 @@ class MyDashLightOptionsFlow(OptionsFlowWithReload):
             ),
             vol.Optional(CONF_OUTSIDE_MATCH, default=list(current.get("match") or [])): _NAMES,
             vol.Required(CONF_OUTSIDE_SHOW, default=bool(current.get("show", True))): BooleanSelector(),
+            vol.Required(CONF_OUTSIDE_AUTO, default=bool(current.get("auto", False))): BooleanSelector(),
         }
         if self._outside:
             schema[vol.Optional(CONF_OUTSIDE_DELETE, default=False)] = BooleanSelector()

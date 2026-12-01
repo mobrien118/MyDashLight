@@ -101,6 +101,8 @@ class FakeGoogle:
         """(calendar id, body) for each event added."""
         self.deleted: list[tuple[str, str]] = []
         """(calendar id, event id) for each event deleted."""
+        self.trash: dict[str, list[dict[str, Any]]] = {}
+        """Deleted events, which Google lists as cancelled with showDeleted."""
         self.tasks = FakeTasks(aioclient_mock)
         self._listed: dict[str, list[dict[str, Any]]] | None = None
 
@@ -208,6 +210,7 @@ class FakeGoogle:
             )
         self.events[cal_id].remove(item)
         self.deleted.append((cal_id, event_id))
+        self.trash.setdefault(cal_id, []).append({**item, "status": "cancelled"})
         return AiohttpClientMockResponse(method, url, status=HTTPStatus.NO_CONTENT)
 
     async def _handle(self, method: str, url: URL, data: Any) -> AiohttpClientMockResponse:
@@ -226,6 +229,8 @@ class FakeGoogle:
             return AiohttpClientMockResponse(method, url, status=HTTPStatus.NOT_FOUND, json=_error(404, "notFound"))
         listed = self._listed if self._listed is not None else self.events
         items = listed.get(cal_id, [])
+        if url.query.get("showDeleted") == "true":
+            items = [*items, *self.trash.get(cal_id, [])]
         if marked := url.query.get("privateExtendedProperty"):
             key, _, value = marked.partition("=")
             items = [i for i in items if ((i.get("extendedProperties") or {}).get("private") or {}).get(key) == value]

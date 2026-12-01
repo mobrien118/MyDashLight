@@ -9,6 +9,7 @@ it can be read again.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 import logging
@@ -24,11 +25,12 @@ from .const import DOMAIN, OUTSIDE_UPDATE_MINUTES
 from .google import CalendarEvent, GoogleAuthError, GoogleCalendarApi, GoogleConflict, GoogleError
 from .ical import FeedError, FeedItem, read_calendar
 from .menu_feed import webcal_to_https
-from .notes import write_notes
+from .notes import parse_notes, write_notes
 from .outside import (
     FEED_MARK,
     GONE_KEPT,
     HORIZON_DAYS,
+    ITEM_MARK,
     MAX_FEED_BYTES,
     MAX_ITEMS,
     MOVED_MARK,
@@ -38,14 +40,18 @@ from .outside import (
     Copy,
     FeedRead,
     OutsideFeed,
+    SyncStep,
     alike,
+    auto_plan,
     board_payload,
     copy_marks,
     copy_notes,
     copy_of,
+    held_back,
     item_from_google,
     read_when,
     sync_steps,
+    untouched,
 )
 from .settings import HubSettings
 from .who import names_text, read_title
@@ -124,6 +130,12 @@ class OutsideCoordinator(DataUpdateCoordinator[OutsideData]):
         self.session = session
         self._last: dict[str, tuple[FeedItem, ...]] = {}
         """Each feed's events from the last read that worked, for when a read fails."""
+        self._held: dict[str, tuple[FeedItem, ...]] = {}
+        """For a feed set to add automatically: events it wanted to add, too many at once."""
+        self._skipped: dict[str, set[str]] = {}
+        """Events the board said "Not now" to, by feed: not added by themselves till a restart."""
+        self._deleted: dict[str, set[str]] = {}
+        """Events added from a feed that someone deleted while the feed still lists them, by feed."""
 
     def window(self, today: date) -> tuple[datetime, datetime]:
         tz = dt_util.get_default_time_zone()
@@ -136,14 +148,66 @@ class OutsideCoordinator(DataUpdateCoordinator[OutsideData]):
         start, end = self.window(today)
         feeds = self.settings.outside
         reads = list(await asyncio.gather(*(self._read(f, start, end) for f in feeds)))
+        before = self.data.copies if self.data else None
         copies = await self._copies(feeds, start, end)
-        if self.settings.events_calendar and copies:
-            items = {f"{r.feed.id}|{i.key}": i for r in reads for i in r.items}
-            steps = sync_steps(copies, items, {r.feed.id: r.ok for r in reads}, (start, end), tz)
-            if steps:
-                await self._apply(steps)
-                copies = await self._copies(feeds, start, end)
+        if not self.settings.events_calendar:
+            return OutsideData(reads=reads, copies=copies, today=today)
+        self._note_deleted(reads, before, copies)
+        items = {f"{r.feed.id}|{i.key}": i for r in reads for i in r.items}
+        steps = held_back(sync_steps(copies, items, {r.feed.id: r.ok for r in reads}, (start, end), tz))
+        todo: list[SyncStep] = []
+        adds: list[tuple[OutsideFeed, tuple[FeedItem, ...]]] = []
+        removes: list[Copy] = []
+        for read in reads:
+            feed = read.feed
+            leave_out = await self._leave_out(feed, start, end) if feed.auto else set()
+            if leave_out is None:
+                todo.extend(s for s in steps if s.copy.feed == feed.id)
+                continue
+            plan = auto_plan(feed, read, copies, steps, leave_out, self._untouched, today, tz)
+            todo.extend(plan.steps)
+            removes.extend(plan.remove)
+            if plan.add:
+                adds.append((feed, plan.add))
+            if plan.held:
+                self._held[feed.id] = plan.held
+            else:
+                self._held.pop(feed.id, None)
+        if todo or adds or removes:
+            await self._apply(todo, removes)
+            for feed, new in adds:
+                await self._add_items(feed, new, list(feed.people), "")
+            copies = await self._copies(feeds, start, end)
         return OutsideData(reads=reads, copies=copies, today=today)
+
+    def _note_deleted(self, reads: list[FeedRead], before: list[Copy] | None, now: list[Copy]) -> None:
+        """Remembers events someone deleted from the family calendar while their feed still lists
+        them, so a feed set to add automatically doesn't add them back."""
+        if before is None:
+            return
+        listed = {(r.feed.id, i.key) for r in reads if r.ok for i in r.items}
+        still = {(c.feed, c.item) for c in now}
+        for c in before:
+            if (c.feed, c.item) not in still and (c.feed, c.item) in listed:
+                self._deleted.setdefault(c.feed, set()).add(c.item)
+
+    async def _leave_out(self, feed: OutsideFeed, start: datetime, end: datetime) -> set[str] | None:
+        """The events a feed set to add automatically mustn't add: ones deleted from the family
+        calendar (Google keeps them a while), or that the board said "Not now" to. None when that
+        can't be told, so nothing is added this time."""
+        try:
+            gone = await self.api.async_deleted_marks(
+                self.settings.events_calendar, start, end, (FEED_MARK, feed.id), ITEM_MARK
+            )
+        except GoogleAuthError:
+            raise
+        except GoogleError as err:
+            _LOGGER.warning("Couldn't check the events deleted from %s: %s", feed.name, err)
+            return None
+        return gone | self._deleted.get(feed.id, set()) | self._skipped.get(feed.id, set())
+
+    def _untouched(self, copy: Copy) -> bool:
+        return untouched(copy, parse_notes(copy.event.description, self.settings.directory))
 
     async def _read(self, feed: OutsideFeed, start: datetime, end: datetime) -> FeedRead:
         tz = dt_util.get_default_time_zone()
@@ -178,9 +242,16 @@ class OutsideCoordinator(DataUpdateCoordinator[OutsideData]):
             out.extend(c for e in events if (c := copy_of(e)) is not None)
         return out
 
-    async def _apply(self, steps: list[Any]) -> None:
+    async def _apply(self, steps: list[SyncStep], removes: list[Copy] | None = None) -> None:
         cal = self.settings.events_calendar
         async with self.write_lock:
+            for copy in removes or []:
+                try:
+                    await self.api.async_delete_event(cal, copy.event.id, copy.event.etag)
+                except GoogleConflict:
+                    continue  # Changed meanwhile: the next read decides again.
+                except GoogleError as err:
+                    _LOGGER.warning("Couldn't remove %s, which its outside calendar dropped: %s", copy.event.title, err)
             for step in steps:
                 event: CalendarEvent = step.copy.event
                 try:
@@ -207,7 +278,7 @@ class OutsideCoordinator(DataUpdateCoordinator[OutsideData]):
             return None
         tz = dt_util.get_default_time_zone()
         today = dt_util.now(tz).date()
-        return board_payload(self.data.reads, self.data.copies, today, tz, SHOW_DAYS)
+        return board_payload(self.data.reads, self.data.copies, today, tz, SHOW_DAYS, self._held)
 
     # Changes from the board
 
@@ -226,15 +297,23 @@ class OutsideCoordinator(DataUpdateCoordinator[OutsideData]):
         items = alike(read.items, item, dt_util.now(tz).date(), tz) if every else [item]
         if item not in items:
             items.insert(0, item)
+        n = await self._add_items(feed, [i for i in items if i.key not in added], people, title, item.title)
+        await self.async_refresh()
+        return n
+
+    async def _add_items(
+        self, feed: OutsideFeed, items: Sequence[FeedItem], people: list[str], title: str, titled: str = ""
+    ) -> int:
+        """Adds feed events to the family calendar for ``people``. Each is named for who it's for
+        and its own title ("Ben Climbing"), except that events titled ``titled`` get ``title``
+        when one is given. Returns how many."""
+        cal = self.settings.events_calendar
         people_text = names_text(people, self.settings.people)
-        default = f"{people_text} {item.title}".strip()
-        wanted = " ".join(title.split()) or default
+        wanted = " ".join(title.split())
         n = 0
         async with self.write_lock:
             for it in items:
-                if it.key in added:
-                    continue
-                name = wanted if it.title == item.title else f"{people_text} {it.title}".strip()
+                name = wanted if wanted and it.title == titled else f"{people_text} {it.title}".strip()
                 notes = copy_notes(it, feed)
                 # Say who it's for in the notes when the title doesn't.
                 if people and set(read_title(name, self.settings.people).people) != set(people):
@@ -243,6 +322,20 @@ class OutsideCoordinator(DataUpdateCoordinator[OutsideData]):
                     cal, _local(it.start), _local(it.end), name, notes, it.location, copy_marks(feed, it)
                 )
                 n += 1
+        return n
+
+    async def async_answer_held(self, feed_id: str, add: bool) -> int:
+        """Answers the board's question about a feed that wanted to add too many events at once:
+        add them all, or not now. Returns how many were added."""
+        held = self._held.pop(feed_id, ())
+        feed = next((f for f in self.settings.outside if f.id == feed_id), None)
+        if feed is None or not held:
+            raise HomeAssistantError("That calendar isn't waiting to add anything now")
+        n = 0
+        if add:
+            n = await self._add_items(feed, held, list(feed.people), "")
+        else:
+            self._skipped.setdefault(feed_id, set()).update(i.key for i in held)
         await self.async_refresh()
         return n
 

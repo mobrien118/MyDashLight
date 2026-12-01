@@ -318,6 +318,12 @@ export interface OutsideFeedInfo {
   added: number;
   /** Whether it could be read last time. */
   ok: boolean;
+  /** It adds its events to the family calendar by itself (0.30 and later). */
+  auto?: boolean;
+  /** How many it wants to add but is waiting to be asked about: more than it adds at once. */
+  waiting?: number;
+  /** The first of those, by date. */
+  waiting_first?: { title: string; date: string } | null;
 }
 
 /** Outside calendars: a school's, a team's (MyDashLight 0.30 and later). */

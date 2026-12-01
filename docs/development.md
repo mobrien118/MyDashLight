@@ -98,10 +98,12 @@ Nobody gets an update email.
 | --- | --- |
 | `mydashlight.add_outside` | Adds an outside calendar's event (`feed`, `item`, from the plan's `outside`) to the family calendar for `people`, named `title`; with `alike`, every one from today on with the same title too. Answers `{"added": n}` |
 | `mydashlight.remove_outside` | Deletes every event added from one outside calendar (`feed`), from today on. Answers `{"removed": n}` |
+| `mydashlight.answer_outside` | Answers an outside calendar set to add automatically that's waiting with more than 10 events to add at once: `add` true adds them all, false leaves them off. Answers `{"added": n}` |
 | `mydashlight.settle_outside` | Answers the board's question about an added `event`: `keep` or `remove` one the outside calendar dropped, `theirs` or `ours` for one both sides changed |
 
 These are the only actions that change an event's time or place: an added event follows its
-outside calendar. The link is in the event's private extended properties (`mydashlight_feed`,
+outside calendar. A calendar set to add automatically also adds, and removes untouched events it
+dropped, by itself every half hour, never more than 10 at once. The link is in the event's private extended properties (`mydashlight_feed`,
 `mydashlight_feed_item`, and what was last synced), so it survives edits to the title and notes.
 
 ### Chores and lunch

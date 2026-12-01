@@ -167,6 +167,7 @@
           "people": "Who it's for",
           "match": "Only events with (optional)",
           "show": "Show on the board",
+          "auto": "Add automatically",
           "delete": "Remove this outside calendar"
         },
         "data_description": {
@@ -176,6 +177,7 @@
           "people": "Its events go in these columns. Pick nobody for everyone: they go in the row across the top of each day.",
           "match": "For a big calendar, such as a whole club's: only events whose titles contain one of these show. Leave empty to show everything.",
           "show": "Off hides every event from it at once. Events already added to your calendar stay.",
+          "auto": "Adds its events to your calendar by itself, two weeks ahead, for who it's for. If it ever has more than 10 to add, move or remove at once, it waits and asks on the board first.",
           "delete": "Stops showing it. Events already added to your calendar stay there as ordinary events."
         }
       },
@@ -254,7 +256,8 @@
       "kid_named_like_parent": "A kid can't have the same name as a parent.",
       "outside_two_sources": "Use either a link or a Google calendar, not both.",
       "outside_no_source": "Paste the calendar's link, or pick one of your Google calendars.",
-      "outside_unreadable": "Couldn't read a calendar at that link. Check that it opens a calendar file in a browser."
+      "outside_unreadable": "Couldn't read a calendar at that link. Check that it opens a calendar file in a browser.",
+      "outside_auto_people": "To add automatically, pick who it's for."
     },
     "abort": {
       "api_disabled": "The Google Calendar API is turned off in your Google Cloud project. Turn it on, then try again.",
@@ -657,6 +660,20 @@
         "choice": {
           "name": "Choice",
           "description": "keep, remove, theirs or ours."
+        }
+      }
+    },
+    "answer_outside": {
+      "name": "Answer an outside calendar waiting to add events",
+      "description": "An outside calendar set to add its events automatically waits when it has more than a few to add at once. Add them all, or not now.",
+      "fields": {
+        "feed": {
+          "name": "Outside calendar",
+          "description": "The outside calendar's id."
+        },
+        "add": {
+          "name": "Add them",
+          "description": "On adds every event it's waiting to add; off leaves them off until Home Assistant restarts."
         }
       }
     }

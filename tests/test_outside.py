@@ -105,7 +105,17 @@ async def test_board_shows_only_what_the_filter_keeps(hass: HomeAssistant, googl
     await load(hass)
     out = await outside(hass)
     assert out["feeds"] == [
-        {"id": "club", "name": "Westside Rec", "people": [BEN], "show": True, "added": 0, "ok": True}
+        {
+            "id": "club",
+            "name": "Westside Rec",
+            "people": [BEN],
+            "show": True,
+            "added": 0,
+            "ok": True,
+            "auto": False,
+            "waiting": 0,
+            "waiting_first": None,
+        }
     ]
     tuesday = out["days"]["2026-12-01"]
     assert [(i["key"], i["title"], i["start"], i["end"], i["people"], i["alike"]) for i in tuesday] == [
@@ -289,6 +299,11 @@ async def test_configure_outside_calendars(
         result["flow_id"], {"name": "Club", "url": "https://club.example/missing.ics", "show": True}
     )
     assert result["errors"] == {"url": "outside_unreadable"}
+    # Adding by itself needs to know who it's for.
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"name": "Club", "url": FEED_URL, "show": True, "auto": True}
+    )
+    assert result["errors"] == {"people": "outside_auto_people"}
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
@@ -297,6 +312,7 @@ async def test_configure_outside_calendars(
             "people": [BEN],
             "match": ["(Red)"],
             "show": True,
+            "auto": False,
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -309,6 +325,7 @@ async def test_configure_outside_calendars(
         "people": [BEN],
         "match": ["(Red)"],
         "show": True,
+        "auto": False,
     }
 
     # Now it's listed, to change or remove.
@@ -325,3 +342,79 @@ async def test_configure_outside_calendars(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.options["outside_calendars"] == []
+
+
+AUTO = {**CLUB, "auto": True}
+
+
+async def test_adds_automatically(hass: HomeAssistant, google: FakeGoogle, feed: Feed) -> None:
+    entry = await load(hass, [AUTO])
+    # The next two weeks of what the filter keeps, named for who it's for.
+    assert sorted((m["summary"], m["start"].get("dateTime") or m["start"]["date"]) for _, m in google.inserted) == [
+        ("Ben 1st/2nd Grade (Red) Practice", "2026-12-01T17:00:00-06:00"),
+        ("Ben 1st/2nd Grade (Red) Practice", "2026-12-08T17:00:00-06:00"),
+        ("Ben Pajama Day (Red)", "2026-12-03"),
+    ]
+    made = {m["extendedProperties"]["private"]["mydashlight_feed_item"]: m["id"] for m in google.events[FAMILY]}
+    # Added ones aren't dashed on the board any more.
+    assert all(i["key"] != "e1|" for i in (await outside(hass))["days"]["2026-12-01"])
+    await reread(hass, entry)
+    assert len(google.inserted) == 3
+
+    # Someone deletes one: it isn't added back.
+    first = google.event(FAMILY, made["e1|"])
+    assert first is not None
+    google.events[FAMILY].remove(first)
+    google.trash.setdefault(FAMILY, []).append({**first, "status": "cancelled"})
+    await reread(hass, entry)
+    assert len(google.inserted) == 3
+
+    # The club drops one nobody touched: it goes too. One with a driver set is asked about.
+    pajamas = google.event(FAMILY, made["e4|"])
+    assert pajamas is not None
+    pajamas["description"] += "\nDrop-off: Sam"
+    del feed.events["e2"], feed.events["e4"]
+    await reread(hass, entry)
+    assert (FAMILY, made["e2|"]) in google.deleted
+    assert google.event(FAMILY, made["e4|"]) is not None
+    assert (await outside(hass))["copies"][made["e4|"]]["gone"] is True
+
+
+def lots(n: int) -> dict[str, str]:
+    return {
+        f"p{d}": event(f"p{d}", PRACTICE, f"202612{d + 1:02d}T170000", f"202612{d + 1:02d}T175000") for d in range(n)
+    }
+
+
+async def test_too_many_at_once_waits_to_be_asked(hass: HomeAssistant, google: FakeGoogle, feed: Feed) -> None:
+    feed.events = lots(12)
+    entry = await load(hass, [AUTO])
+    assert google.inserted == []
+    [info] = (await outside(hass))["feeds"]
+    assert (info["waiting"], info["waiting_first"]) == (12, {"title": PRACTICE, "date": "2026-12-01"})
+    added = await hass.services.async_call(
+        DOMAIN, "answer_outside", {"feed": "club", "add": True}, blocking=True, return_response=True
+    )
+    assert added == {"added": 12}
+    assert (await outside(hass))["feeds"][0]["waiting"] == 0
+
+    # The club moves every one of them at once: none follow, each is asked about instead.
+    feed.events = {k: v.replace("T170000", "T180000").replace("T175000", "T185000") for k, v in feed.events.items()}
+    await reread(hass, entry)
+    assert all(m["start"]["dateTime"].endswith("T17:00:00-06:00") for m in google.events[FAMILY])
+    copies = (await outside(hass))["copies"]
+    assert len(copies) == 12
+    assert all("offer" in c for c in copies.values())
+
+
+async def test_not_now(hass: HomeAssistant, google: FakeGoogle, feed: Feed) -> None:
+    feed.events = lots(12)
+    entry = await load(hass, [AUTO])
+    await hass.services.async_call(DOMAIN, "answer_outside", {"feed": "club", "add": False}, blocking=True)
+    await reread(hass, entry)
+    assert google.inserted == []
+    assert (await outside(hass))["feeds"][0]["waiting"] == 0
+    # A new one later is added by itself as usual.
+    feed.events["new"] = event("new", PRACTICE, "20261213T090000", "20261213T095000")
+    await reread(hass, entry)
+    assert [m["start"]["dateTime"] for _, m in google.inserted] == ["2026-12-13T09:00:00-06:00"]

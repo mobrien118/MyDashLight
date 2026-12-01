@@ -154,6 +154,27 @@ class GoogleCalendarApi:
         items = await self._pages(f"/calendars/{quote(calendar_id, safe='')}/events", params)
         return [event for item in items if (event := parse_event(item, calendar_id)) is not None]
 
+    async def async_deleted_marks(
+        self, calendar_id: str, start: datetime, end: datetime, marked: tuple[str, str], key: str
+    ) -> set[str]:
+        """The ``key`` private property of each deleted event from ``start`` to ``end`` carrying
+        ``marked``. Google keeps deleted events for a while, marks and all."""
+        params = {
+            "timeMin": start.isoformat(),
+            "timeMax": end.isoformat(),
+            "singleEvents": "true",
+            "showDeleted": "true",
+            "privateExtendedProperty": f"{marked[0]}={marked[1]}",
+            "fields": "items(status,extendedProperties),nextPageToken",
+        }
+        items = await self._pages(f"/calendars/{quote(calendar_id, safe='')}/events", params)
+        out: set[str] = set()
+        for item in items:
+            private = (item.get("extendedProperties") or {}).get("private") or {}
+            if item.get("status") == "cancelled" and isinstance(private, dict) and private.get(key):
+                out.add(str(private[key]))
+        return out
+
     async def async_add_event(
         self,
         calendar_id: str,

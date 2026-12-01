@@ -2256,6 +2256,23 @@ export function attention(
   let later = 0;
   let laterUnassigned = 0;
   const limit = now.minutes + hours * 60;
+  // An outside calendar that adds by itself wanted to add more than it does at once.
+  for (const f of plan.outside?.feeds ?? []) {
+    if (!f.waiting) continue;
+    problems++;
+    const first = f.waiting_first;
+    items.push({
+      key: `outside-waiting|${f.id}`,
+      tone: "unassigned",
+      title: `${f.name} wants to add ${f.waiting} events`,
+      body: `That’s more than it adds at once, so none are on your calendar yet${first ? `. The first is ${first.title}, ${shortDay(first.date)}` : ""}.`,
+      target: null,
+      suggestions: [
+        { id: `outside|add|${f.id}`, label: "Add them", note: `All ${f.waiting} go on your calendar` },
+        { id: `outside|notnow|${f.id}`, label: "Not now", note: "Stops asking about these" },
+      ],
+    });
+  }
   for (const day of plan.days) {
     const ahead = daysBetween(now.date, day.date);
     const pre = ahead === 0 ? "" : `${shortDay(day.date)} · `;

@@ -22,19 +22,25 @@ Those let a later read of the feed tell "the feed moved it" from "you moved it":
 Removing everything added from one feed is a board action, since it changes calendar data;
 the feed itself is only configuration (Marty, 2026-12-01).
 
+A feed can be set to add its events by itself instead, for the next two weeks. Then an event it
+drops that nobody touched is removed by itself too, and one someone deleted isn't added again.
+In case the calendar goes wrong, it never adds, removes or moves more than a few at once by
+itself: over that, it waits for the board to ask (Marty, 2026-12-01).
+
 Pure module, no Home Assistant imports.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC as _UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any, Final, Literal
 
 from .google import CalendarEvent
 from .ical import FeedItem
-from .notes import RIDES_HEADER
+from .notes import RIDES_HEADER, RideNotes
+from .planner import UNASSIGNED
 
 FEED_MARK: Final = "mydashlight_feed"
 """Private property: the id of the outside calendar an event was added from."""
@@ -60,6 +66,12 @@ MAX_FEED_BYTES: Final = 8 * 1024 * 1024
 MAX_ITEMS: Final = 5000
 """The most events one outside calendar shows. A feed with more is cut, by date."""
 
+AUTO_DAYS: Final = 14
+"""How far ahead a calendar set to add automatically adds its events: a few more each day."""
+AUTO_CAP: Final = 10
+"""The most events one outside calendar adds, removes or moves by itself at once. More than this
+and it waits to be asked, in case the calendar went wrong (Marty, 2026-12-01)."""
+
 GONE_ASKING: Final = "1"
 GONE_KEPT: Final = "kept"
 
@@ -80,6 +92,8 @@ class OutsideFeed:
     """Only events whose titles contain one of these (any case). Empty keeps every event."""
     show: bool = True
     """False hides it from the board. Events added from it stay as they are."""
+    auto: bool = False
+    """Add its events to the family calendar by itself, without a tap. Needs ``people``."""
 
     def keeps(self, title: str) -> bool:
         if not self.match:
@@ -96,6 +110,7 @@ class OutsideFeed:
             "people": list(self.people),
             "match": list(self.match),
             "show": self.show,
+            "auto": self.auto,
         }
 
 
@@ -124,6 +139,7 @@ def feeds_from(value: object, known_people: Iterable[str]) -> tuple[OutsideFeed,
                 people=tuple(p for p in dict.fromkeys(str(p) for p in people) if p in known),
                 match=tuple(m for m in (" ".join(str(x).split()) for x in match) if m),
                 show=bool(raw.get("show", True)),
+                auto=bool(raw.get("auto", False)) and any(p in known for p in people),
             )
         )
     return tuple(out)
@@ -319,6 +335,86 @@ def sync_steps(
     return steps
 
 
+def held_back(steps: Sequence[SyncStep], cap: int = AUTO_CAP) -> list[SyncStep]:
+    """The steps with any feed's moves held back when it moves more than ``cap`` at once: each
+    becomes a question ("Use theirs / Keep ours") instead, in case the calendar went wrong."""
+    moves: dict[str, int] = {}
+    for s in steps:
+        if s.kind == "follow":
+            moves[s.copy.feed] = moves.get(s.copy.feed, 0) + 1
+    out: list[SyncStep] = []
+    for s in steps:
+        if s.kind == "follow" and moves[s.copy.feed] > cap:
+            private = {k: v for k, v in s.private.items() if k == GONE_MARK}
+            out.append(SyncStep(s.copy, "offer", private={**private, OFFER_MARK: s.private[SYNCED_MARK]}))
+        else:
+            out.append(s)
+    return out
+
+
+def untouched(copy: Copy, rides: RideNotes) -> bool:
+    """An added event nobody changed: no rides or other ride settings, and where it was copied to."""
+    return (
+        not copy.offer
+        and event_when(copy.event) == copy.synced
+        and rides.drop == UNASSIGNED
+        and rides.pick == UNASSIGNED
+        and not rides.stay
+        and not rides.along
+        and not rides.drop_riders
+        and not rides.pick_riders
+        and rides.attending
+        and rides.arrive_by is None
+        and rides.leave_by is None
+        and rides.travel is None
+        and rides.takes is None
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class AutoPlan:
+    """What a calendar set to add automatically does by itself this time."""
+
+    add: tuple[FeedItem, ...] = ()
+    held: tuple[FeedItem, ...] = ()
+    """Too many to add at once: they wait for the board's "Add them"."""
+    remove: tuple[Copy, ...] = ()
+    """Events it added that the calendar dropped and nobody touched, so they go too."""
+    steps: tuple[SyncStep, ...] = ()
+    """The sync steps left to make, without the drops it removes instead of asking about."""
+
+
+def auto_plan(
+    feed: OutsideFeed,
+    read: FeedRead,
+    copies: Sequence[Copy],
+    steps: Sequence[SyncStep],
+    leave_out: Iterable[str],
+    is_untouched: Callable[[Copy], bool],
+    today: date,
+    tz: tzinfo,
+    cap: int = AUTO_CAP,
+) -> AutoPlan:
+    """For a calendar set to add automatically: its events in the next ``AUTO_DAYS`` that aren't
+    added yet, and its untouched events it dropped. ``leave_out`` is the events not to add again:
+    ones someone deleted, or said "Not now" to. Over ``cap`` at once, nothing is added and the
+    drops are asked about as usual."""
+    mine = [s for s in steps if s.copy.feed == feed.id]
+    if not (feed.auto and feed.show and read.ok):
+        return AutoPlan(steps=tuple(mine))
+    added = {c.item for c in copies if c.feed == feed.id} | set(leave_out)
+    last = today + timedelta(days=AUTO_DAYS)
+    new = tuple(i for i in read.items if i.key not in added and today <= _day_of(i.start, tz) < last)
+    drops = [s for s in mine if s.kind == "gone" and is_untouched(s.copy)]
+    remove: tuple[Copy, ...] = ()
+    if drops and len(drops) <= cap:
+        remove = tuple(s.copy for s in drops)
+        mine = [s for s in mine if s not in drops]
+    if len(new) > cap:
+        return AutoPlan(held=new, remove=remove, steps=tuple(mine))
+    return AutoPlan(add=new, remove=remove, steps=tuple(mine))
+
+
 def _within(moment: datetime | date, window: tuple[datetime, datetime], tz: tzinfo) -> bool:
     at = moment if isinstance(moment, datetime) else datetime.combine(moment, time(0), tz)
     return window[0] <= at < window[1]
@@ -372,14 +468,17 @@ def board_payload(
     today: date,
     tz: tzinfo,
     days: int = SHOW_DAYS,
+    held: Mapping[str, Sequence[FeedItem]] | None = None,
 ) -> dict[str, Any]:
     """The outside calendars as the board needs them.
 
     ``days``: each shown feed's events on each of the board's days that aren't added yet,
     by date. ``copies``: each added event's feed and marks, by its Google event id. ``feeds``:
     each feed's name, who it's for, whether it's shown, how many events added from it are
-    still to come, and whether the last read worked.
+    still to come, whether the last read worked, whether it adds its events by itself, and how
+    many it's waiting to add (too many at once, so the board asks first) with the first of them.
     """
+    held = held or {}
     added = {(c.feed, c.item) for c in copies}
     names = {r.feed.id: r.feed.name for r in reads}
     shown_days: dict[str, list[dict[str, Any]]] = {(today + timedelta(days=n)).isoformat(): [] for n in range(days)}
@@ -418,12 +517,23 @@ def board_payload(
                 "show": r.feed.show,
                 "added": future.get(r.feed.id, 0),
                 "ok": r.ok,
+                "auto": r.feed.auto,
+                "waiting": len(held.get(r.feed.id, ())),
+                "waiting_first": _waiting_first(held.get(r.feed.id, ()), tz),
             }
             for r in reads
         ],
         "days": shown_days,
         "copies": {c.event.id: _copy_dict(c, names.get(c.feed, ""), tz) for c in copies if c.feed in names},
     }
+
+
+def _waiting_first(items: Sequence[FeedItem], tz: tzinfo) -> dict[str, Any] | None:
+    """The first of the events a feed is waiting to add: its title and date."""
+    if not items:
+        return None
+    first = min(items, key=lambda i: (_day_of(i.start, tz), i.title))
+    return {"title": first.title, "date": _day_of(first.start, tz).isoformat()}
 
 
 def _days_of(item: FeedItem, tz: tzinfo) -> tuple[date, date]:

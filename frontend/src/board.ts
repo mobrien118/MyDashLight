@@ -1845,6 +1845,16 @@ export class MyDashLightBoard extends LitElement {
   private apply(id: string): void {
     if (!this.backend) return;
     const b = this.backend;
+    // An outside calendar waiting to add a lot at once: "outside|add|<feed>" or "outside|notnow|<feed>".
+    const waiting = /^outside\|(add|notnow)\|(.+)$/.exec(id);
+    if (waiting) {
+      const [, choice, feed] = waiting;
+      void this.save(`fix|${id}`, id, async () => {
+        const n = await b.answerOutside(feed!, choice === "add");
+        this.showToast(choice === "add" ? `Added ${n} to your calendar.` : "OK. Those stay off your calendar.");
+      });
+      return;
+    }
     // An added event's outside calendar dropped or changed it: "outside|<choice>|<event id>".
     const outside = /^outside\|(keep|remove|theirs|ours)\|(.+)$/.exec(id);
     if (outside) {
@@ -3898,12 +3908,14 @@ export class MyDashLightBoard extends LitElement {
    * everything added from there (Marty, 2026-12-01: changing calendar data is done on the board). */
   private renderAddedFrom(plan: Plan, copy: ReturnType<typeof copyOf>): TemplateResult | typeof nothing {
     if (!copy) return nothing;
-    const n = plan.outside?.feeds.find((f) => f.id === copy.feed)?.added ?? 0;
+    const info = plan.outside?.feeds.find((f) => f.id === copy.feed);
+    const n = info?.added ?? 0;
     const armed = this.removeAllArmed === copy.feed;
     const removing = this.pending?.key === "removeAll";
     return html`<div class="added-from">
       <p class="field-hint">
-        Added from ${copy.feed_name}. When ${copy.feed_name} moves it, it moves here too; its name and rides stay as you set them.
+        ${info?.auto ? `${copy.feed_name} added this by itself.` : `Added from ${copy.feed_name}.`} When ${copy.feed_name} moves it, it moves here
+        too; its name and rides stay as you set them.
       </p>
       ${n > 1
         ? html`<button type="button" class="chip clear ${armed ? "armed" : ""}" ?disabled=${!!this.pending} @click=${() => this.removeAllOutside(copy.feed)}>

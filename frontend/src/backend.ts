@@ -79,6 +79,8 @@ export interface Backend {
   removeOutside(feed: string): Promise<number>;
   /** Answers the board's question about an added event the outside calendar dropped or changed. */
   settleOutside(event: string, choice: OutsideChoice): Promise<void>;
+  /** Answers an outside calendar waiting to add more events than it adds at once. Resolves to how many were added. */
+  answerOutside(feed: string, add: boolean): Promise<number>;
   /**
    * Calls `onChores` with the chores now and whenever they change; null while they can't be
    * read (MyDashLight not running, or a version without chores). Returns a function that stops it.
@@ -480,6 +482,11 @@ export class HassBackend implements Backend {
 
   settleOutside(event: string, choice: OutsideChoice): Promise<void> {
     return this.call("settle_outside", { event, choice });
+  }
+
+  async answerOutside(feed: string, add: boolean): Promise<number> {
+    const res = await this.ask<{ added?: number }>("answer_outside", { feed, add });
+    return res?.added ?? 0;
   }
 
   setRide(
@@ -927,5 +934,9 @@ export class PreviewBackend implements Backend {
 
   settleOutside(): Promise<void> {
     return this.nope();
+  }
+
+  answerOutside(): Promise<number> {
+    return this.nope().then(() => 0);
   }
 }

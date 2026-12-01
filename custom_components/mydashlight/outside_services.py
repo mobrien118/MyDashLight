@@ -16,6 +16,7 @@ from homeassistant.helpers import config_validation as cv
 import voluptuous as vol
 
 from .const import (
+    ATTR_ADD,
     ATTR_ALIKE,
     ATTR_CHOICE,
     ATTR_EVENT,
@@ -25,6 +26,7 @@ from .const import (
     ATTR_TITLE,
     DOMAIN,
     SERVICE_ADD_OUTSIDE,
+    SERVICE_ANSWER_OUTSIDE,
     SERVICE_REMOVE_OUTSIDE,
     SERVICE_SETTLE_OUTSIDE,
 )
@@ -43,6 +45,7 @@ ADD_OUTSIDE_SCHEMA = vol.Schema(
     }
 )
 REMOVE_OUTSIDE_SCHEMA = vol.Schema({vol.Required(ATTR_FEED): cv.string})
+ANSWER_OUTSIDE_SCHEMA = vol.Schema({vol.Required(ATTR_FEED): cv.string, vol.Required(ATTR_ADD): cv.boolean})
 SETTLE_OUTSIDE_SCHEMA = vol.Schema(
     {vol.Required(ATTR_EVENT): cv.string, vol.Required(ATTR_CHOICE): vol.In(("keep", "remove", "theirs", "ours"))}
 )
@@ -61,6 +64,13 @@ def async_setup_outside_services(hass: HomeAssistant) -> None:
         supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(DOMAIN, SERVICE_SETTLE_OUTSIDE, _async_settle, schema=SETTLE_OUTSIDE_SCHEMA)
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_ANSWER_OUTSIDE,
+        _async_answer,
+        schema=ANSWER_OUTSIDE_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
 
 
 def _entry(hass: HomeAssistant) -> MyDashLightConfigEntry:
@@ -120,3 +130,16 @@ async def _async_settle(call: ServiceCall) -> None:
     except GoogleError as err:
         raise HomeAssistantError(f"Couldn't save that: {err}") from err
     await entry.runtime_data.coordinator.async_refresh()
+
+
+async def _async_answer(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call.hass)
+    try:
+        added = await entry.runtime_data.outside.async_answer_held(call.data[ATTR_FEED], call.data[ATTR_ADD])
+    except GoogleAuthError as err:
+        entry.async_start_reauth(call.hass)
+        raise HomeAssistantError("Sign in to Google again") from err
+    except GoogleError as err:
+        raise HomeAssistantError(f"Couldn't add them to the calendar: {err}") from err
+    await entry.runtime_data.coordinator.async_refresh()
+    return {"added": added}
