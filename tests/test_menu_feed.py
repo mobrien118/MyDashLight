@@ -9,10 +9,12 @@ from custom_components.mydashlight.google import CalendarEvent
 from custom_components.mydashlight.menu_feed import (
     FEED_NOTE,
     FeedMenu,
+    MenuFeed,
     feed_changes,
     feed_menus,
     lunch_of_meal,
     read_feed,
+    read_menu_feed,
     webcal_to_https,
 )
 from custom_components.mydashlight.school import MENU_FROM_FEED, MENU_MARK, SchoolCalendar, read_school
@@ -194,3 +196,47 @@ def test_feed_keeps_the_pick() -> None:
         ("2026-11-07", ("gone", '"gone"', "Lunch", pick.strip())),
     ]
     assert [c.from_feed for c in changes] == [True, True, False]
+
+
+def test_feed_days_off() -> None:
+    """The feed's "NO SCHOOL" days are days off: the menus skip them and they go on the calendar."""
+    feed = read_menu_feed(FEED)
+    assert feed == MenuFeed(feed_menus(read_feed(FEED)), frozenset({date(2026, 11, 25)}))
+    # Winter break, as the district feed lists it: one NO SCHOOL a weekday.
+    off = frozenset({date(2026, 12, 23), date(2026, 12, 24), date(2026, 12, 25), date(2026, 12, 28)})
+
+    changes = feed_changes(school(), "ava", {}, date(2026, 12, 1), LAST, off)
+    assert [(c.day.isoformat(), c.make, c.from_feed) for c in changes] == [
+        ("2026-12-23", ("No School", FEED_NOTE), True),
+        ("2026-12-24", ("No School", FEED_NOTE), True),
+        ("2026-12-25", ("No School", FEED_NOTE), True),
+        ("2026-12-28", ("No School", FEED_NOTE), True),
+    ]
+
+    cal = school(
+        # Already off on the family calendar: left as it is, no second one.
+        event("break", "No School - Winter Break", "2026-12-23"),
+        # Copied before: nothing to do.
+        event("f24", "No School", "2026-12-24", FEED_NOTE, feed=True),
+        # Copied before, and the feed dropped it (a make-up day): removed.
+        event("f22", "No School", "2026-12-22", FEED_NOTE, feed=True),
+        # Copied before, but outside the days the feed covers now: left alone.
+        event("f30", "No School", "2026-12-30", FEED_NOTE, feed=True),
+        # Before today: left alone.
+        event("past", "No School", "2026-11-25", FEED_NOTE, feed=True),
+    )
+    menus = {date(2026, 12, 21): FeedMenu("Pizza", "")}
+    changes = feed_changes(cal, "ava", menus, date(2026, 12, 1), LAST, off)
+    assert [(c.day.isoformat(), c.make or c.remove) for c in changes if not c.update] == [
+        ("2026-12-25", ("No School", FEED_NOTE)),
+        ("2026-12-28", ("No School", FEED_NOTE)),
+        ("2026-12-22", ("f22", '"f22"')),
+        ("2026-12-21", ("Lunch: Pizza", FEED_NOTE)),
+    ]
+    # The days off it makes are read back as days off.
+    assert not cal.is_school_day("ava", date(2026, 12, 24))
+    assert cal.day_off("ava", date(2026, 12, 24)).from_feed  # type: ignore[union-attr]
+    assert not cal.day_off("ava", date(2026, 12, 23)).from_feed  # type: ignore[union-attr]
+
+    # Only days off in the feed, as near the end of a month: still copied.
+    assert len(feed_changes(school(), "ava", {}, date(2026, 12, 23), LAST, off)) == 4

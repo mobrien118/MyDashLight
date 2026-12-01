@@ -32,7 +32,7 @@ from .google import (
     GoogleConflict,
     GoogleError,
 )
-from .menu_feed import FeedMenu, feed_changes, feed_menus, read_feed, webcal_to_https
+from .menu_feed import MenuFeed, feed_changes, read_menu_feed, webcal_to_https
 from .school import (
     MENU_FROM_FEED,
     MENU_MARK,
@@ -61,8 +61,9 @@ class MenuFeedError(Exception):
     """A menu feed couldn't be read, or isn't a calendar."""
 
 
-async def async_read_menu_feed(session: ClientSession, url: str) -> dict[date, FeedMenu]:
-    """Each day's lunch in the menu feed at ``url``. Raises :class:`MenuFeedError`."""
+async def async_read_menu_feed(session: ClientSession, url: str) -> MenuFeed:
+    """Each day's lunch, and the days with no school, in the menu feed at ``url``.
+    Raises :class:`MenuFeedError`."""
     try:
         async with session.get(webcal_to_https(url), timeout=_FEED_TIMEOUT) as resp:
             if resp.status >= 400:
@@ -81,7 +82,7 @@ async def async_read_menu_feed(session: ClientSession, url: str) -> dict[date, F
     # A feed cut short would drop the days after the cut, so it isn't used.
     if "END:VCALENDAR" not in text:
         raise MenuFeedError("The feed was cut short")
-    return feed_menus(read_feed(text))
+    return read_menu_feed(text)
 
 
 def lunch_window(today: date) -> tuple[date, date]:
@@ -218,12 +219,13 @@ class LunchCoordinator(DataUpdateCoordinator[SchoolCalendar]):
                 await self.api.async_delete_event(cal_id, event_id, etag)
 
     async def async_sync_feeds(self) -> None:
-        """Read each kid's menu feed and copy its lunches from today on onto their calendar."""
+        """Read each kid's menu feed and copy its lunches and days off from today on onto
+        their calendar."""
         feeds = dict(self.settings.lunch_feeds)
         if not feeds or self.session is None:
             return
-        menus: dict[str, dict[date, FeedMenu]] = {}
-        read: dict[str, dict[date, FeedMenu] | MenuFeedError] = {}
+        kid_feeds: dict[str, MenuFeed] = {}
+        read: dict[str, MenuFeed | MenuFeedError] = {}
         for url in dict.fromkeys(feeds.values()):
             try:
                 read[url] = await async_read_menu_feed(self.session, url)
@@ -236,21 +238,22 @@ class LunchCoordinator(DataUpdateCoordinator[SchoolCalendar]):
                 self.feed_errors[kid] = str(result)
             else:
                 self.feed_errors[kid] = None
-                menus[kid] = result
-        if not menus:
+                kid_feeds[kid] = result
+        if not kid_feeds:
             self.async_update_listeners()
             return
         today = dt_util.now().date()
 
         async def apply(school: SchoolCalendar) -> None:
-            for kid, kid_menus in menus.items():
-                await self._async_menu_changes(kid, feed_changes(school, kid, kid_menus, today, school.last))
+            for kid, feed in kid_feeds.items():
+                changes = feed_changes(school, kid, feed.menus, today, school.last, feed.days_off)
+                await self._async_menu_changes(kid, changes)
 
         try:
             await self._async_write(apply)
         except GoogleError as err:
             _LOGGER.warning("Couldn't copy the menu feeds onto the lunch calendar: %s", err)
-            for kid in menus:
+            for kid in kid_feeds:
                 self.feed_errors[kid] = f"Couldn't save the menus to the calendar: {err}"
             self.async_update_listeners()
 

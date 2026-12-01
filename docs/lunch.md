@@ -8,7 +8,8 @@ under **Configure > Calendars**. There's nothing to keep in Home Assistant:
 
 - An all-day event on the family calendar with **No School** in its title (such as "No School –
   Thanksgiving Break") means no school those days: for the kids it names, or for every kid when it
-  names nobody. Every other weekday is a school day.
+  names nobody. So does an **Ava No School** event on the lunch calendar (a menu feed adds these).
+  Every other weekday is a school day.
 - Each day's lunch is one all-day event on the lunch calendar, starting with the kid's name.
   Titled **Ava Lunch: Pizza, side salad**, it says what Ava's school serves that day, and its notes
   can hold the rest of the menu (other choices, sides). Titled just **Ava Lunch**, the dish is the
@@ -31,9 +32,13 @@ under **Configure > Calendars**. There's nothing to keep in Home Assistant:
   Lunch**. Every 6 hours MyDashLight reads it and adds each day's lunch from today on to the lunch
   calendar as an `Ava Lunch: …` event (or fills in that day's plain **Lunch** event, keeping the
   pick): the first item is the dish, the rest goes in the notes.
-  Breakfast (`B: …`) and `No School` entries are skipped. These events carry a private mark, so
-  only they follow later changes to the feed; a menu typed by hand, imported, or changed on the
-  Lunch tab is left alone.
+  Breakfast (`B: …`) is skipped. A `NO SCHOOL` day in the feed goes on the lunch calendar as an
+  `Ava No School` event, unless the family calendar already has that day off, so the Lunch tab,
+  the lunch chips and School days chores know about it. These events carry a private mark, so
+  only they follow later changes to the feed (a day off the feed drops is removed again); a menu
+  typed by hand, imported, or changed on the Lunch tab is left alone. Not every school's feed lists
+  its days off, so a break that only shows up on the school's own calendar still needs a No School
+  event on the family calendar.
 
 Tap **Lunch** at the top of the kitchen app for this month and next, a card per kid with Monday to
 Friday like the printed menu. Tap a day to switch it between Buy and Bring, or tap a weekday's name

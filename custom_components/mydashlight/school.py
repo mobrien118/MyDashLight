@@ -4,7 +4,7 @@ Since 0.19 a kid's events here are their part of the lunch calendar and of the f
 with the kid's name taken off the front of each title (see :func:`.shared.school_lanes`).
 
 * An all-day event with "No School" in its title means no school that day (or those days),
-  for that kid. Every other weekday is a school day.
+  for that kid. Every other weekday is a school day. A kid's menu feed can add these too.
 * Each day's lunch is one all-day event for the kid, titled "Lunch: Pizza, side
   salad" when the menu is known, or just "Lunch". Its notes hold the rest of the menu, and the
   kid's pick (Bring or Buy) goes in a short block at the end::
@@ -150,6 +150,10 @@ class DayOff:
     first: date
     last: date
     title: str
+    event_id: str = ""
+    etag: str = ""
+    from_feed: bool = False
+    """MyDashLight copied it from the kid's menu feed, so it follows the feed."""
 
 
 @dataclass(slots=True)
@@ -215,14 +219,14 @@ def read_school(
             # All-day events end the day after their last day.
             ev_last = max(ev.start, ev.end - timedelta(days=1))
             one_day = ev_last == ev.start
+            from_feed = dict(ev.private).get(MENU_MARK) == MENU_FROM_FEED
             if is_no_school(ev.title):
-                offs.append(DayOff(ev.start, ev_last, " ".join(ev.title.split())))
+                offs.append(DayOff(ev.start, ev_last, " ".join(ev.title.split()), ev.id, ev.etag, from_feed))
                 continue
             found = lunch_event_of(ev.title, ev.description)
             if found is None:
                 continue
             dish, details, pick = found
-            from_feed = dict(ev.private).get(MENU_MARK) == MENU_FROM_FEED
             day = ev.start
             while day <= ev_last:
                 lunch = MenuDay(kid, day, dish, details, ev.id, ev.etag, from_feed, pick, one_day)

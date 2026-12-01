@@ -6,6 +6,10 @@ kid can be given their school's feed. MyDashLight reads it every few hours and k
 "Ava Lunch: Create Your Own Pizza" event on the lunch calendar for each day, the rest of the
 menu in its notes, so the menu sits with the kid's picks.
 
+A feed's "NO SCHOOL" days are copied too, as a "Ava No School" event on the lunch calendar, so
+the Lunch tab, the lunch chips and the School days chores know there's no school that day. A day
+the family calendar already has off is left as it is.
+
 Events MyDashLight made from a feed carry a private mark. Only those are changed or removed
 when the feed changes: a menu typed by hand, imported, or changed on the Lunch tab is left as
 it is.
@@ -15,8 +19,8 @@ Pure module, no Home Assistant imports.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping, Set
+from dataclasses import dataclass, field
 from datetime import date
 import re
 from typing import Final
@@ -24,6 +28,7 @@ from typing import Final
 from .school import MenuChange, SchoolCalendar, day_changes, is_no_school
 
 FEED_NOTE: Final = "From the school's menu feed."
+DAY_OFF_TITLE: Final = "No School"
 
 # "B: Waffles" is breakfast; "L: Pizza", "L; Pizza" and "Lunch: Pizza" are lunch.
 _MEAL_RE: Final = re.compile(r"^\W*(b|bk|bfast|breakfast|l|lunch)\s*[:;\-–—]\s*(.*)$", re.IGNORECASE | re.DOTALL)
@@ -43,6 +48,14 @@ class FeedEvent:
 class FeedMenu:
     dish: str
     details: str
+
+
+@dataclass(frozen=True, slots=True)
+class MenuFeed:
+    """What a feed says: each day's lunch, and the days with no school."""
+
+    menus: dict[date, FeedMenu] = field(default_factory=dict)
+    days_off: frozenset[date] = frozenset()
 
 
 def webcal_to_https(url: str) -> str:
@@ -151,21 +164,56 @@ def feed_menus(events: list[FeedEvent]) -> dict[date, FeedMenu]:
     return out
 
 
+def feed_days_off(events: list[FeedEvent]) -> frozenset[date]:
+    """The days the feed says there's no school ("NO SCHOOL")."""
+    return frozenset(ev.day for ev in events if is_no_school(ev.title))
+
+
+def read_menu_feed(text: str) -> MenuFeed:
+    events = read_feed(text)
+    return MenuFeed(feed_menus(events), feed_days_off(events))
+
+
 def _with_note(details: str) -> str:
     return f"{details}\n\n{FEED_NOTE}" if details else FEED_NOTE
 
 
 def feed_changes(
-    school: SchoolCalendar, kid: str, menus: Mapping[date, FeedMenu], first: date, last: date
+    school: SchoolCalendar,
+    kid: str,
+    menus: Mapping[date, FeedMenu],
+    first: date,
+    last: date,
+    days_off: Set[date] = frozenset(),
 ) -> list[MenuChange]:
-    """The changes that copy a feed's menus from ``first`` to ``last`` onto ``kid``'s calendar.
+    """The changes that copy a feed's menus and days off from ``first`` to ``last`` onto
+    ``kid``'s calendar.
 
     A day with no menu gets one, on the day's lunch event (which keeps the kid's pick). A menu
     copied from the feed before follows it, and goes when the feed drops that day (within the
     days the feed covers). Any other menu is left alone. Days with no school are skipped.
+
+    A weekday the feed has no school gets a "No School" event, unless it's already a day off.
+    One copied before goes when the feed drops that day (within the days the feed covers).
     """
     out: list[MenuChange] = []
     covered = [d for d in menus if first <= d <= last]
+    offs = sorted(d for d in days_off if first <= d <= last and d.weekday() < 5)
+    for day in offs:
+        if school.day_off(kid, day) is None:
+            out.append(MenuChange(kid, day, make=(DAY_OFF_TITLE, FEED_NOTE), from_feed=True))
+    every = [*menus, *days_off]
+    if every:
+        since, until = min(every), max(every)
+        for off in school.days_off.get(kid, []):
+            if (
+                off.from_feed
+                and off.first == off.last
+                and first <= off.first <= last
+                and since <= off.first <= until
+                and off.first not in days_off
+            ):
+                out.append(MenuChange(kid, off.first, remove=(off.event_id, off.etag)))
     if not covered:
         return out
     since, until = min(covered), max(covered)
