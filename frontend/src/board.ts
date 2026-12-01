@@ -102,7 +102,8 @@ import {
 import { pageOptions, type Page } from "./options.ts";
 import { withoutPast } from "./past.ts";
 import { styles } from "./styles.ts";
-import type { Plan, PlanDay, PlanEvent, Scope, Side, UnplacedEvent } from "./types.ts";
+import type { OutsideChoice, OutsideItem, Plan, PlanDay, PlanEvent, Scope, Side, UnplacedEvent } from "./types.ts";
+import { copyOf, feedName, findOutside } from "./outside.ts";
 import { NoteTip } from "./notetip.ts";
 
 // Compact wraps text: it's measured in the screen's own fonts, so each box is just tall enough.
@@ -286,6 +287,35 @@ interface ForPick {
   maybe?: boolean;
 }
 
+/** An outside calendar's event being added to the family calendar. */
+interface OutsideAdd {
+  day: string;
+  feed: string;
+  key: string;
+  /** Who it's for: kid ids and driver ids. */
+  people: string[];
+  /** The name typed for it on the family calendar; null for the one made from who it's for. */
+  name: string | null;
+  /** Every one from today on with the same title, not just this one. */
+  every: boolean;
+  busy: boolean;
+}
+
+/** "Ben Soccer": who it's for, then the outside calendar's title, unless that starts with them already. */
+function outsideName(plan: Plan, people: string[], title: string): string {
+  const names = people.map((p) => personName(plan, p));
+  const line = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+  if (!line || title.toLowerCase().startsWith(`${line.toLowerCase()} `)) return title;
+  return `${line} ${title}`;
+}
+
+/** "Sat Dec 6 · 5:00–5:50", "Sat Dec 6 · all day" or "Sat Dec 6 to Mon Dec 8". */
+function outsideWhen(o: OutsideItem): string {
+  const first = `${shortDay(o.first)} ${shortMonthDay(o.first)}`;
+  if (!o.all_day) return `${first} · ${clock(o.start)}–${clock(o.end)}`;
+  return o.last !== o.first ? `${first} to ${shortDay(o.last)} ${shortMonthDay(o.last)}` : `${first} · all day`;
+}
+
 /** What to save for a stay's drive: nothing in the notes when it's the first parent with everyone along. */
 function stayDrive(plan: Plan, f: ForPick): StayDrive {
   if (f.driver === "none") return { driver: "none", riders: [], backRiders: [] };
@@ -359,6 +389,8 @@ export class MyDashLightBoard extends LitElement {
     menuMode: { state: true },
     menuEdit: { state: true },
     forPick: { state: true },
+    outsideAdd: { state: true },
+    removeAllArmed: { state: true },
   };
 
   declare backend: Backend | null;
@@ -434,6 +466,10 @@ export class MyDashLightBoard extends LitElement {
   declare menuEdit: MenuEdit | null;
   /** An event for nobody whose people are being picked in the panel. */
   declare forPick: ForPick | null;
+  /** An outside calendar's event being added to the family calendar, in the panel. */
+  declare outsideAdd: OutsideAdd | null;
+  /** The outside calendar whose added events are a second tap from being removed. */
+  declare removeAllArmed: string | null;
 
   private stopWatching: (() => void) | null = null;
   private resize: ResizeObserver | null = null;
@@ -522,6 +558,8 @@ export class MyDashLightBoard extends LitElement {
     this.menuMode = false;
     this.menuEdit = null;
     this.forPick = null;
+    this.outsideAdd = null;
+    this.removeAllArmed = null;
   }
 
   override connectedCallback(): void {
@@ -969,6 +1007,7 @@ export class MyDashLightBoard extends LitElement {
 
   private closeChorePanels(): void {
     this.forPick = null;
+    this.outsideAdd = null;
     this.menuEdit = null;
     this.choreEdit = null;
     this.choreBusy = false;
@@ -1103,7 +1142,7 @@ export class MyDashLightBoard extends LitElement {
 
   private onKey = (e: KeyboardEvent): void => {
     if (e.key !== "Escape") return;
-    if (this.choreEdit || this.whoFor || this.forPick) this.closeChorePanels();
+    if (this.choreEdit || this.whoFor || this.forPick || this.outsideAdd) this.closeChorePanels();
     else if (this.sel) this.closeEditor();
     else this.sheet = false;
   };
@@ -1187,6 +1226,143 @@ export class MyDashLightBoard extends LitElement {
       scope: "this",
       busy: false,
     };
+  }
+
+  // Outside calendars
+
+  /** Opens the panel to add an outside calendar's event to the family calendar. */
+  private openOutside(day: string, feed: string, key: string): void {
+    const plan = this.plan;
+    const o = findOutside(plan, day, feed, key);
+    if (!plan || !o) return;
+    this.closeEditor();
+    this.closeChorePanels();
+    this.sheet = false;
+    const known = new Set([...kidIds(plan), ...driverIds(plan)]);
+    // Who it's for comes from the outside calendar's settings: none picked means it's for whoever's tapping to choose.
+    this.outsideAdd = { day, feed, key, people: o.people.filter((p) => known.has(p)), name: null, every: false, busy: false };
+  }
+
+  private async saveOutsideAdd(): Promise<void> {
+    const a = this.outsideAdd;
+    const plan = this.plan;
+    const b = this.backend;
+    const o = a && findOutside(plan, a.day, a.feed, a.key);
+    if (!a || !plan || !b || !o) return;
+    const name = (a.name ?? outsideName(plan, a.people, o.title)).trim() || o.title;
+    this.outsideAdd = { ...a, busy: true };
+    try {
+      const n = await b.addOutside(a.feed, a.key, a.people, name, a.every && o.alike > 1);
+      this.outsideAdd = null;
+      this.showToast(n > 1 ? `Added ${n} to your calendar. They show on the board in a moment.` : `Added. ${name} is on your calendar now.`);
+    } catch (err) {
+      if (this.outsideAdd) this.outsideAdd = { ...this.outsideAdd, busy: false };
+      const e = err instanceof BackendError ? err : new BackendError("error", String(err));
+      this.showToast(e.code === "preview" ? e.message : `Couldn’t add it. ${e.message}`);
+    }
+  }
+
+  /** Removes every event added from one outside calendar, from today on, on the second tap. */
+  private removeAllOutside(feed: string): void {
+    const b = this.backend;
+    const plan = this.plan;
+    if (!b || !plan) return;
+    if (this.removeAllArmed !== feed) {
+      this.removeAllArmed = feed;
+      return;
+    }
+    this.removeAllArmed = null;
+    const name = feedName(plan, feed);
+    void this.save("removeAll", feed, async () => {
+      const n = await b.removeOutside(feed);
+      this.closeEditor();
+      this.showToast(`Removed ${n === 1 ? "1 event" : `${n} events`} added from ${name}. They show dashed again, so you can add any back.`);
+    });
+  }
+
+  /** Add to our calendar: who it's for, the name it gets, and just this one or all like it. */
+  private renderOutsideAdd(a: OutsideAdd): TemplateResult {
+    const plan = this.plan;
+    const o = findOutside(plan, a.day, a.feed, a.key);
+    const cancel = html`<button type="button" class="btn" ?disabled=${a.busy} @click=${() => this.closeChorePanels()}>Cancel</button>`;
+    if (!plan || !o) {
+      return html`<div class="ed-head">
+          <div class="ed-titles"><span class="ed-title">Add to our calendar</span></div>
+          ${cancel}
+        </div>
+        <p class="field-hint">This event is sorted now: it’s on your calendar already, or the outside calendar dropped it.</p>`;
+    }
+    const busy = a.busy;
+    const change = (c: Partial<OutsideAdd>): void => {
+      if (this.outsideAdd) this.outsideAdd = { ...this.outsideAdd, ...c };
+    };
+    const toggle = (id: string): void => change({ people: a.people.includes(id) ? a.people.filter((x) => x !== id) : [...a.people, id] });
+    const colors = kidColors(plan);
+    const kids = kidIds(plan);
+    const source = feedName(plan, o.feed);
+    const name = a.name ?? outsideName(plan, a.people, o.title);
+    const chip = (id: string, label: string, color: { color: string; rgb: string }, parent: boolean): TemplateResult => html`<button
+      type="button"
+      class="who-chip"
+      style="--c:${color.color};--rgb:${color.rgb}"
+      aria-pressed=${a.people.includes(id) ? "true" : "false"}
+      ?disabled=${busy}
+      @click=${() => toggle(id)}
+    >
+      <span class="avatar ${parent ? "driver" : ""}" aria-hidden="true">${initial(label)}</span>${label}
+    </button>`;
+    return html`
+      <div class="ed-head">
+        <div class="ed-titles">
+          <span class="ed-title">${o.title}</span>
+          <span class="ed-meta">${outsideWhen(o)}${o.place ? ` · ${o.place}` : ""}</span>
+          <span class="ed-meta">From ${source} · not on your calendar</span>
+        </div>
+        ${cancel}
+      </div>
+      ${o.notes ? html`<p class="field-hint outside-notes">${o.notes}</p>` : nothing}
+      <div class="field">
+        <span class="field-label">Who it’s for</span>
+        <div role="group" aria-label="Who it’s for" class="who-chips">
+          ${kids.map((k) => chip(k, kidName(plan, k), colors.get(k) ?? kidColor(0), false))}
+          ${driverIds(plan).map((d) => chip(d, driverName(plan, d), OWN_COLOR, true))}
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="outside-name">Name on your calendar</label>
+        <input
+          id="outside-name"
+          class="text-input"
+          type="text"
+          autocomplete="off"
+          .value=${name}
+          ?disabled=${busy}
+          @input=${(ev: Event) => change({ name: (ev.target as HTMLInputElement).value })}
+        />
+      </div>
+      ${o.alike > 1
+        ? html`<div class="field">
+            <span class="field-label">Add</span>
+            <div role="group" aria-label="Which ones to add" class="choices" style="grid-template-columns:1fr 1fr">
+              <button type="button" class="choice" aria-pressed=${a.every ? "false" : "true"} ?disabled=${busy} @click=${() => change({ every: false })}>
+                Just this one
+              </button>
+              <button type="button" class="choice" aria-pressed=${a.every ? "true" : "false"} ?disabled=${busy} @click=${() => change({ every: true })}>
+                All ${o.alike} like it
+              </button>
+            </div>
+          </div>`
+        : nothing}
+      <p class="field-hint">
+        It goes on your calendar like any event${!o.all_day && a.people.some((p) => kids.includes(p)) ? ", with rides planned" : ""}. If ${source} moves
+        it, yours moves too. Its notes say <strong>From: ${source}</strong>.
+      </p>
+      <div class="ed-foot">
+        <button type="button" class="btn dark save" ?disabled=${busy || !name.trim()} @click=${() => void this.saveOutsideAdd()}>
+          ${busy ? "Adding to Google Calendar…" : a.every && o.alike > 1 ? `Add all ${o.alike} to our calendar` : "Add to our calendar"}
+        </button>
+      </div>
+    `;
   }
 
   /** Saves who it's for. "clear" takes the For line away, back to the names in the title;
@@ -1438,6 +1614,7 @@ export class MyDashLightBoard extends LitElement {
     this.closeChorePanels();
     this.sel = t;
     this.scope = "this";
+    this.removeAllArmed = null;
     this.arriveDraft = undefined;
     this.leaveDraft = undefined;
     this.timesOpen = { arrive: false, leave: false };
@@ -1668,6 +1845,16 @@ export class MyDashLightBoard extends LitElement {
   private apply(id: string): void {
     if (!this.backend) return;
     const b = this.backend;
+    // An added event's outside calendar dropped or changed it: "outside|<choice>|<event id>".
+    const outside = /^outside\|(keep|remove|theirs|ours)\|(.+)$/.exec(id);
+    if (outside) {
+      const [, choice, event] = outside;
+      void this.save(`fix|${id}`, id, async () => {
+        await b.settleOutside(event!, choice as OutsideChoice);
+        if (choice === "remove") this.showToast("Removed from your calendar.");
+      });
+      return;
+    }
     void this.save(`fix|${id}`, id, () => b.applySuggestion(id));
   }
 
@@ -1685,6 +1872,8 @@ export class MyDashLightBoard extends LitElement {
     const todo = this.chores ? choresNeedingAttention(this.chores, this.today().minutes).filter((c) => !this.choreDone(c)) : [];
     const chorePanel = this.forPick
       ? this.renderForPick(this.forPick)
+      : this.outsideAdd
+        ? this.renderOutsideAdd(this.outsideAdd)
       : this.menuEdit
         ? this.renderMenuEditor(this.menuEdit)
         : this.choreEdit
@@ -1694,6 +1883,8 @@ export class MyDashLightBoard extends LitElement {
             : null;
     const label = this.forPick
       ? "Who is this for?"
+      : this.outsideAdd
+        ? "Add to our calendar"
       : this.menuEdit
         ? "Lunch menu"
         : this.choreEdit
@@ -1727,7 +1918,7 @@ export class MyDashLightBoard extends LitElement {
               : this.page === "lunch"
                 ? html`<section class="board-area chores-area" aria-label="Lunch">${this.renderLunch()}</section>`
                 : html`<section class="board-area chores-area" aria-label="Chores">${this.renderChores()}</section>`}
-            ${!wide && (this.sheet || this.sel || this.choreEdit || this.whoFor || this.menuEdit || this.forPick)
+            ${!wide && (this.sheet || this.sel || this.choreEdit || this.whoFor || this.menuEdit || this.forPick || this.outsideAdd)
               ? html`<div class="backdrop" @click=${() => this.closePanel()}></div>
                   ${panel}`
               : nothing}
@@ -2098,6 +2289,19 @@ export class MyDashLightBoard extends LitElement {
     const inside = html`<span class="strip-title">${c.title}</span>${c.note ? html`<span class="strip-note">${c.note}</span>` : nothing}${c.notes ? NOTE : nothing}`;
     const pick = c.pick;
     const stay = c.stay ?? c.canStay;
+    const outside = c.outside;
+    if (outside) {
+      return html`<button
+        type="button"
+        class="strip-chip outside ${c.color ? "" : "plain"}"
+        style=${c.color ? `--c:${c.color.color};--rgb:${c.color.rgb};--ink:${c.color.ink}` : ""}
+        tabindex=${pinned ? -1 : 0}
+        aria-label=${`${c.title}, from ${c.note}. Not on your calendar. Tap to add it`}
+        @click=${() => this.openOutside(d.date, outside.feed, outside.key)}
+      >
+        ${inside}
+      </button>`;
+    }
     if (stay) {
       return html`<button
         type="button"
@@ -2279,13 +2483,14 @@ export class MyDashLightBoard extends LitElement {
                 : x.stayed
                 ? `repeating-linear-gradient(135deg, rgba(${k.rgb},0.24) 0px, rgba(${k.rgb},0.24) 6px, rgba(${k.rgb},0.08) 6px, rgba(${k.rgb},0.08) 12px), var(--surface)`
                 : `linear-gradient(rgba(${k.rgb},0.15), rgba(${k.rgb},0.15)), var(--surface)`;
+              const out = x.outside ? x.event.outside : undefined;
               return html`<button
                 type="button"
-                class="card ${x.wrap ? "wrap" : ""} ${isSel(x.target) ? "sel" : ""} ${x.clash ? "clash" : ""} ${x.skipped ? "skipped" : ""} ${x.cut ? "cut" : ""} ${x.event.notes ? "noted" : ""}"
-                aria-label=${x.aria}
+                class="card ${x.wrap ? "wrap" : ""} ${isSel(x.target) ? "sel" : ""} ${x.clash ? "clash" : ""} ${x.skipped ? "skipped" : ""} ${x.cut ? "cut" : ""} ${x.event.notes ? "noted" : ""} ${out ? "outside" : ""}"
+                aria-label=${out ? `${x.aria}. From ${out.name}, not on your calendar. Tap to add it` : x.aria}
                 data-note=${x.event.notes || nothing}
-                style="left:${x.x}px;top:${x.y}px;width:${x.w}px;height:${x.h}px;background:${bg};border-color:${x.clash ? "var(--bad)" : `rgba(${k.rgb},0.45)`};--c:${k.color};--rgb:${k.rgb};--ring:${k.color}"
-                @click=${() => this.open(x.target)}
+                style="left:${x.x}px;top:${x.y}px;width:${x.w}px;height:${x.h}px;${out ? "" : `background:${bg};`}border-color:${x.clash ? "var(--bad)" : `rgba(${k.rgb},${out ? 0.6 : 0.45})`};--c:${k.color};--rgb:${k.rgb};--ring:${k.color}"
+                @click=${() => (out ? this.openOutside(x.target.day, out.feed, out.key) : this.open(x.target))}
               >
                 ${x.event.notes ? NOTE : nothing}
                 <span class="top">
@@ -2296,6 +2501,7 @@ export class MyDashLightBoard extends LitElement {
                   ${x.showDrop && x.drop && !x.inline ? html`<span class="line tone-${x.drop.tone}">${x.drop.text}</span>` : nothing}
                 </span>
                 ${x.showPick && x.pick ? html`<span class="line tone-${x.pick.tone}">${x.pick.text}</span>` : nothing}
+                ${x.flag ? html`<span class="line flag tone-${x.flag.tone}">${x.flag.text}</span>` : nothing}
               </button>`;
             },
           )}
@@ -3564,6 +3770,9 @@ export class MyDashLightBoard extends LitElement {
     const attendPend = pendingValue("attending");
     const attending = attendPend !== undefined ? Boolean(attendPend) : e.attending !== false;
     if (e.attending === false) notes.splice(0, notes.length, "Attending: no");
+    const copy = copyOf(plan, e);
+    if (copy) notes.push(`From: ${copy.feed_name}`);
+    const added = this.renderAddedFrom(plan, copy);
 
     const ahead = day.date === this.today().date ? "" : `${shortDay(day.date)} · `;
     const span = spanText(e);
@@ -3600,12 +3809,14 @@ export class MyDashLightBoard extends LitElement {
           : nothing}
         <details class="notes">
           <summary class="notes-label">${this.backend?.saves === false ? "What would be saved" : "What’s saved"} in the event’s notes</summary>
-          <span class="notes-body">--- Rides ---\n${e.attending === false ? "Attending: no" : "(nothing yet)"}</span>
-        </details>`;
+          <span class="notes-body">--- Rides ---\n${[...(e.attending === false ? ["Attending: no"] : []), ...(copy ? [`From: ${copy.feed_name}`] : [])].join("\n") || "(nothing yet)"}</span>
+        </details>
+        ${added}`;
     }
     if (e.where === "home") {
       return html`${head}
-        <p class="field-hint">It’s at home, so it doesn’t need a ride. If ${owner} can’t get home in time, the board shows it as a clash.</p>`;
+        <p class="field-hint">It’s at home, so it doesn’t need a ride. If ${owner} can’t get home in time, the board shows it as a clash.</p>
+        ${added}`;
     }
     return html`
       ${head}
@@ -3679,7 +3890,27 @@ export class MyDashLightBoard extends LitElement {
         <span class="notes-body">--- Rides ---\n${notes.length ? notes.join("\n") : "(no ride lines yet)"}</span>
       </details>
       ${attending && !e.own ? html`<p class="field-hint">Tap a selected driver again to clear it.</p>` : nothing}
+      ${added}
     `;
+  }
+
+  /** On an event added from an outside calendar: where it came from, and a way to take back
+   * everything added from there (Marty, 2026-12-01: changing calendar data is done on the board). */
+  private renderAddedFrom(plan: Plan, copy: ReturnType<typeof copyOf>): TemplateResult | typeof nothing {
+    if (!copy) return nothing;
+    const n = plan.outside?.feeds.find((f) => f.id === copy.feed)?.added ?? 0;
+    const armed = this.removeAllArmed === copy.feed;
+    const removing = this.pending?.key === "removeAll";
+    return html`<div class="added-from">
+      <p class="field-hint">
+        Added from ${copy.feed_name}. When ${copy.feed_name} moves it, it moves here too; its name and rides stay as you set them.
+      </p>
+      ${n > 1
+        ? html`<button type="button" class="chip clear ${armed ? "armed" : ""}" ?disabled=${!!this.pending} @click=${() => this.removeAllOutside(copy.feed)}>
+            ${removing ? "Removing…" : armed ? `Tap again to remove all ${n}` : `Remove all ${n} added from ${copy.feed_name}`}
+          </button>`
+        : nothing}
+    </div>`;
   }
 }
 

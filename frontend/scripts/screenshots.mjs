@@ -69,6 +69,11 @@ await board(page).getByText("Soccer", { exact: true }).first().click();
 await page.waitForTimeout(600);
 await shot(page, "ride-editor");
 
+await open(page, "?view=compact");
+await board(page).locator(".card.outside").first().click();
+await page.waitForTimeout(600);
+await shot(page, "outside-add");
+
 await open(page, "?page=chores");
 await shot(page, "chores");
 await page.getByText("Points this week").click();

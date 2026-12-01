@@ -57,6 +57,11 @@ export interface PlanEvent {
   takes?: number | null;
   /** When the planner fitted an errand in, or null when it couldn't. */
   planned?: number | null;
+  /**
+   * Set by the board, not the plan: an outside calendar's event that isn't on the family
+   * calendar yet, drawn dashed in its kid's column. It has no rides; tapping it offers to add it.
+   */
+  outside?: { feed: string; key: string; name: string };
 }
 
 export interface Segment {
@@ -251,6 +256,77 @@ export interface Plan {
   whole_week?: PlanDay[];
   /** Who each timed event is for, by its Google event id (MyDashLight 0.22 and later). */
   who?: Record<string, { people: string[]; from_notes: boolean }>;
+  /** Outside calendars, when any are set up (MyDashLight 0.30 and later). */
+  outside?: Outside;
+}
+
+/** An outside calendar's event not on the family calendar yet (MyDashLight 0.30 and later). */
+export interface OutsideItem {
+  feed: string;
+  /** Which event in the feed, to add it. */
+  key: string;
+  title: string;
+  all_day: boolean;
+  /** Minutes after midnight on this day; 0 and 1440 all day. */
+  start: number;
+  end: number;
+  first: string;
+  last: string;
+  place: string;
+  notes: string;
+  /** Who the outside calendar is for: kid ids and driver ids. Empty for everyone. */
+  people: string[];
+  /** How many of the feed's events from today on share its title, it included. */
+  alike: number;
+}
+
+/** What an outside calendar changed on an event added from it: old and new day and times. */
+export interface OutsideChange {
+  was_date: string;
+  was_start: number | null;
+  was_end: number | null;
+  date: string;
+  start: number | null;
+  end: number | null;
+  /** The new place, when it changed. */
+  place: string | null;
+  was_place: string | null;
+}
+
+/** An event on the family calendar that was added from an outside calendar. */
+export interface OutsideCopy {
+  feed: string;
+  feed_name: string;
+  /** The outside calendar doesn't list it any more. */
+  gone: boolean;
+  /** The outside calendar moved it, and it followed. */
+  moved?: OutsideChange;
+  /** The outside calendar moved it, but the family had changed it too: theirs, against ours. */
+  offer?: OutsideChange;
+}
+
+/** An answer to the board's question about an added event: for one the outside calendar dropped,
+ * keep or remove; for one both sides changed, theirs or ours. */
+export type OutsideChoice = "keep" | "remove" | "theirs" | "ours";
+
+export interface OutsideFeedInfo {
+  id: string;
+  name: string;
+  people: string[];
+  show: boolean;
+  /** How many events added from it are still to come. */
+  added: number;
+  /** Whether it could be read last time. */
+  ok: boolean;
+}
+
+/** Outside calendars: a school's, a team's (MyDashLight 0.30 and later). */
+export interface Outside {
+  feeds: OutsideFeedInfo[];
+  /** Each shown feed's events not added yet, by date. */
+  days: Record<string, OutsideItem[]>;
+  /** Events added from them, by Google event id. */
+  copies: Record<string, OutsideCopy>;
 }
 
 export interface People {

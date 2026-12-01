@@ -824,6 +824,23 @@ export const styles = css`
     font-weight: 800;
     line-height: 1;
   }
+  /* An outside calendar's event, all day or for nobody's column: tap it to add it. */
+  .strip-chip.outside {
+    border: 1px dashed rgba(var(--rgb), 0.6);
+    border-left: 1px dashed rgba(var(--rgb), 0.6);
+    background: rgba(255, 255, 255, 0.72);
+    color: var(--muted);
+  }
+  .strip-chip.outside.plain {
+    border-color: var(--faint);
+  }
+  .strip-chip.outside .strip-note {
+    color: var(--faint);
+  }
+  button.strip-chip.outside:hover,
+  button.strip-chip.outside:focus-visible {
+    background: rgba(0, 0, 0, 0.04);
+  }
   button.strip-chip.hotel::after {
     content: "›";
     align-self: center;
@@ -1098,6 +1115,28 @@ export const styles = css`
   }
   .card .tone-pending {
     color: var(--warn-ink);
+  }
+  /* An outside calendar's event not on the family calendar: dashed and grey, with no rides, until
+     someone adds it. */
+  .card.outside {
+    background: rgba(255, 255, 255, 0.72);
+    border: 1.5px dashed;
+    box-shadow: none;
+  }
+  .card.outside .title,
+  .card.outside .time {
+    color: var(--muted);
+  }
+  .card.outside .title {
+    font-weight: 700;
+  }
+  .card.outside:hover,
+  .card.outside:focus-visible {
+    background: rgba(var(--rgb), 0.08);
+  }
+  /* An added event its outside calendar moved: "Moved by Westside Rec · was 4:30". */
+  .card .line.flag {
+    font-weight: 700;
   }
   .card .tone-problem {
     color: var(--bad-ink);
@@ -1839,6 +1878,22 @@ export const styles = css`
   }
   .chip.clear {
     align-self: flex-end;
+  }
+  .chip.clear.armed {
+    border-color: var(--bad);
+    color: var(--bad-ink);
+  }
+  .added-from {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .outside-notes {
+    white-space: pre-line;
+    max-height: 6.5em;
+    overflow: auto;
   }
   .chip.all-kids {
     align-self: flex-start;

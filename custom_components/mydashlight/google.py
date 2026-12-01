@@ -134,20 +134,89 @@ class GoogleCalendarApi:
         items = await self._pages("/users/me/calendarList", {"minAccessRole": "reader", "fields": _CALENDAR_FIELDS})
         return [cal for item in items if (cal := parse_calendar(item)) is not None]
 
-    async def async_list_events(self, calendar_id: str, start: datetime, end: datetime) -> list[CalendarEvent]:
-        """The events that overlap ``start`` to ``end``, with repeating events expanded."""
-        items = await self._pages(
-            f"/calendars/{quote(calendar_id, safe='')}/events",
-            {
-                "timeMin": start.isoformat(),
-                "timeMax": end.isoformat(),
-                "singleEvents": "true",
-                "orderBy": "startTime",
-                "showDeleted": "false",
-                "fields": _EVENT_FIELDS,
-            },
-        )
+    async def async_list_events(
+        self, calendar_id: str, start: datetime, end: datetime, marked: tuple[str, str] | None = None
+    ) -> list[CalendarEvent]:
+        """The events that overlap ``start`` to ``end``, with repeating events expanded.
+
+        ``marked`` keeps only events with that private property and value.
+        """
+        params = {
+            "timeMin": start.isoformat(),
+            "timeMax": end.isoformat(),
+            "singleEvents": "true",
+            "orderBy": "startTime",
+            "showDeleted": "false",
+            "fields": _EVENT_FIELDS,
+        }
+        if marked is not None:
+            params["privateExtendedProperty"] = f"{marked[0]}={marked[1]}"
+        items = await self._pages(f"/calendars/{quote(calendar_id, safe='')}/events", params)
         return [event for item in items if (event := parse_event(item, calendar_id)) is not None]
+
+    async def async_add_event(
+        self,
+        calendar_id: str,
+        start: datetime | date,
+        end: datetime | date,
+        title: str,
+        description: str = "",
+        location: str = "",
+        private: Mapping[str, str] | None = None,
+    ) -> str:
+        """Add an event, timed or all day by what ``start`` is. Nobody gets an invitation.
+        Returns its id."""
+        event: dict[str, Any] = {
+            "summary": title,
+            "description": description,
+            "location": location,
+            "start": _when_body(start),
+            "end": _when_body(end),
+        }
+        if not isinstance(start, datetime):
+            event["transparency"] = "transparent"
+        if private:
+            event["extendedProperties"] = {"private": dict(private)}
+        body = await self._request(
+            "POST",
+            f"/calendars/{quote(calendar_id, safe='')}/events",
+            {"fields": "id,etag", "sendUpdates": "none"},
+            json=event,
+        )
+        return str(body.get("id") or "")
+
+    async def async_change_event(
+        self,
+        calendar_id: str,
+        event_id: str,
+        etag: str,
+        *,
+        start: datetime | date | None = None,
+        end: datetime | date | None = None,
+        location: str | None = None,
+        private: Mapping[str, str] | None = None,
+    ) -> str:
+        """Move an event, change its place, or change its private properties (an empty value
+        clears one), only if it hasn't changed since ``etag``.
+
+        Raises :class:`GoogleConflict` when it has. Nobody gets an update email. Returns the new etag.
+        """
+        fields: dict[str, Any] = {}
+        if start is not None and end is not None:
+            fields["start"] = _when_body(start, both=True)
+            fields["end"] = _when_body(end, both=True)
+        if location is not None:
+            fields["location"] = location
+        if private is not None:
+            fields["extendedProperties"] = {"private": dict(private)}
+        body = await self._request(
+            "PATCH",
+            _event_path(calendar_id, event_id),
+            {"fields": "id,etag", "sendUpdates": "none"},
+            json=fields,
+            headers={"If-Match": etag} if etag else None,
+        )
+        return str(body.get("etag") or "")
 
     async def async_get_notes(self, calendar_id: str, event_id: str) -> EventNotes:
         """An event's notes and etag. A repeating event's id gives the whole series."""
@@ -331,6 +400,14 @@ def _error_kind(status: int, body: object, path: str) -> GoogleError:
     if status in (403, 404, 410):
         return GoogleCalendarUnavailable(f"{path}: {message}")
     return GoogleError(f"Google Calendar error {status}: {message}")
+
+
+def _when_body(moment: datetime | date, both: bool = False) -> dict[str, Any]:
+    """An event's start or end as Google takes it. ``both`` empties the other kind, so a
+    change between timed and all day replaces it."""
+    if isinstance(moment, datetime):
+        return {"dateTime": moment.isoformat(), **({"date": None} if both else {})}
+    return {"date": moment.isoformat(), **({"dateTime": None, "timeZone": None} if both else {})}
 
 
 def _event_path(calendar_id: str, event_id: str) -> str:

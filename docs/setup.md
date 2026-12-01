@@ -92,6 +92,7 @@ to start with.
 | --- | --- |
 | **Names and planner timing** | The parents' names and other names (Mom, Dad), each kid's nicknames, shortcuts that mean every kid, carpool drivers, the home address and how many days ahead chores are made. **Planner timing**, folded underneath, tunes how the planner judges a plan, such as when a kid counts as waiting and the drive time for an event with no address. |
 | **Calendars** | The family and lunch calendars, and the kids. |
+| **Outside calendars** | A school's, a team's or a club's calendar to show on the board, dashed, until you add its events to yours. See [Outside calendars](outside-calendars.md). |
 | **Chore points** | The default points for a chore, the share a late chore earns, and how long before someone else can earn it. See [Chores](chores.md). |
 | **Lunch** | Which kids bring lunch by default, and each kid's school menu feed. See [Lunch](lunch.md). |
 | **Drive times** | The Routes API key from step 2, and the daily limit on lookups (150 by default). See [Drive times](calendar.md#drive-times). |

@@ -4,7 +4,7 @@
 // on Google and replans. The board never keeps ride data of its own.
 
 import { timeField } from "./format.ts";
-import type { Plan, Scope, Side } from "./types.ts";
+import type { OutsideChoice, Plan, Scope, Side } from "./types.ts";
 import type { ChoresPayload, ChoreTemplate, Skip, TemplateFields } from "./chores.ts";
 import type { Lunch, LunchPayload } from "./lunch.ts";
 
@@ -70,6 +70,15 @@ export interface Backend {
     drive?: StayDrive,
     overnight?: boolean | null,
   ): Promise<void>;
+  /**
+   * Adds an outside calendar's event to the family calendar, for `people`, named `title`; with
+   * `alike`, every one from today on with the same title too. Resolves to how many were added.
+   */
+  addOutside(feed: string, item: string, people: string[], title: string, alike: boolean): Promise<number>;
+  /** Deletes every event added from an outside calendar, from today on. Resolves to how many. */
+  removeOutside(feed: string): Promise<number>;
+  /** Answers the board's question about an added event the outside calendar dropped or changed. */
+  settleOutside(event: string, choice: OutsideChoice): Promise<void>;
   /**
    * Calls `onChores` with the chores now and whenever they change; null while they can't be
    * read (MyDashLight not running, or a version without chores). Returns a function that stops it.
@@ -439,6 +448,38 @@ export class HassBackend implements Backend {
     }
     // The action replans before it returns; read the new plan unless it's pushed.
     if (!this.live) await this.refresh();
+  }
+
+  /** Like `call`, for an action that answers with what it did. */
+  private async ask<T>(service: string, data: Record<string, unknown>): Promise<T> {
+    let res: { response: T };
+    try {
+      res = await this.conn.sendMessagePromise<{ response: T }>({
+        type: "call_service",
+        domain: DOMAIN,
+        service,
+        service_data: data,
+        return_response: true,
+      });
+    } catch (err) {
+      throw toError(err);
+    }
+    if (!this.live) await this.refresh();
+    return res.response;
+  }
+
+  async addOutside(feed: string, item: string, people: string[], title: string, alike: boolean): Promise<number> {
+    const res = await this.ask<{ added?: number }>("add_outside", { feed, item, people, title, alike });
+    return res?.added ?? 0;
+  }
+
+  async removeOutside(feed: string): Promise<number> {
+    const res = await this.ask<{ removed?: number }>("remove_outside", { feed });
+    return res?.removed ?? 0;
+  }
+
+  settleOutside(event: string, choice: OutsideChoice): Promise<void> {
+    return this.call("settle_outside", { event, choice });
   }
 
   setRide(
@@ -873,6 +914,18 @@ export class PreviewBackend implements Backend {
   }
 
   setPeople(): Promise<void> {
+    return this.nope();
+  }
+
+  addOutside(): Promise<number> {
+    return this.nope().then(() => 0);
+  }
+
+  removeOutside(): Promise<number> {
+    return this.nope().then(() => 0);
+  }
+
+  settleOutside(): Promise<void> {
     return this.nope();
   }
 }
