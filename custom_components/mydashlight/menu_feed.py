@@ -33,6 +33,7 @@ DAY_OFF_TITLE: Final = "No School"
 # "B: Waffles" is breakfast; "L: Pizza", "L; Pizza" and "Lunch: Pizza" are lunch.
 _MEAL_RE: Final = re.compile(r"^\W*(b|bk|bfast|breakfast|l|lunch)\s*[:;\-–—]\s*(.*)$", re.IGNORECASE | re.DOTALL)
 _DATE_RE: Final = re.compile(r"^(\d{4})(\d{2})(\d{2})")
+_SEPARATORS: Final = " :;-\u2013\u2014"
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,10 +127,20 @@ def read_feed(text: str) -> list[FeedEvent]:
     return events
 
 
-def lunch_of_meal(title: str) -> str | None:
-    """The lunch in a meal's title: "Pizza, Peas" for "L: Pizza, Peas", the whole title when it
-    names no meal, and None for breakfast or a day with no school."""
-    text = " ".join(title.split())
+def _clean(title: str) -> str:
+    return " ".join(title.split())
+
+
+def is_meal_label(title: str) -> bool:
+    """Whether a title starts with a meal label, like "B: Waffles" or "L: Pizza"."""
+    return bool(_MEAL_RE.match(_clean(title)))
+
+
+def lunch_of_meal(title: str, labelled_feed: bool = False) -> str | None:
+    """The lunch in a meal's title: "Pizza, Peas" for "L: Pizza, Peas", and None for breakfast
+    or a day with no school. A title with no meal label is all lunch, unless the feed labels
+    its meals (``labelled_feed``): then it could be either, and it's left out."""
+    text = _clean(title)
     if not text or is_no_school(text):
         return None
     match = _MEAL_RE.match(text)
@@ -137,19 +148,49 @@ def lunch_of_meal(title: str) -> str | None:
         if match.group(1).casefold().startswith("b"):
             return None
         text = match.group(2).strip()
+    elif labelled_feed:
+        return None
     return text or None
 
 
-def feed_menus(events: list[FeedEvent]) -> dict[date, FeedMenu]:
+def marker_core(marker: str) -> str:
+    """The words of a "lunch items start with" setting, without the punctuation after them:
+    "L:" is "L", and "Lunch -" is "Lunch". Empty when it has none."""
+    return _clean(marker).rstrip(_SEPARATORS).strip()
+
+
+def lunch_with_marker(title: str, marker: str) -> str | None:
+    """The lunch in a title that starts with ``marker``, else None.
+
+    "L:" matches "L: Pizza" and "L; Pizza" but not "Lasagna", and gives "Pizza". Letter case
+    doesn't matter.
+    """
+    core = marker_core(marker)
+    text = _clean(title)
+    if not core or not text.casefold().startswith(core.casefold()) or is_no_school(text):
+        return None
+    rest = text[len(core) :]
+    if core[-1].isalnum() and rest[:1].isalnum():
+        return None
+    return rest.lstrip(_SEPARATORS).strip() or None
+
+
+def feed_menus(events: list[FeedEvent], marker: str = "") -> dict[date, FeedMenu]:
     """Each day's lunch: the first item is the dish, the rest goes in the details.
 
     "Create Your Own Pizza, Parmesan Roasted Broccoli, Diced Pears" is "Create Your Own Pizza",
-    with "Parmesan Roasted Broccoli, Diced Pears" as details. A second lunch on a day (another
-    choice) is added to the details.
+    with "Parmesan Roasted Broccoli, Diced Pears" as details.
+
+    With a ``marker`` ("L:"), only the items that start with it are lunch. Without one, items
+    labelled lunch are, breakfast isn't, and an item with no label is lunch only when the feed
+    labels none of its meals.
+
+    Two lunches on a day are joined, "Chef Salad / Pizza", so the board shows both.
     """
+    labelled = not marker_core(marker) and any(is_meal_label(ev.title) for ev in events)
     out: dict[date, FeedMenu] = {}
     for ev in sorted(events, key=lambda e: e.day):
-        lunch = lunch_of_meal(ev.title)
+        lunch = lunch_with_marker(ev.title, marker) if marker_core(marker) else lunch_of_meal(ev.title, labelled)
         if lunch is None:
             continue
         dish, _, rest = lunch.partition(",")
@@ -157,11 +198,15 @@ def feed_menus(events: list[FeedEvent]) -> dict[date, FeedMenu]:
         details = "\n".join(part for part in (rest, ev.notes) if part)
         if ev.day in out:
             prev = out[ev.day]
-            extra = f"Or: {lunch}"
-            out[ev.day] = FeedMenu(prev.dish, f"{prev.details}\n{extra}".strip())
+            out[ev.day] = FeedMenu(f"{prev.dish} / {dish}", "\n".join(p for p in (prev.details, details) if p))
         else:
             out[ev.day] = FeedMenu(dish, details)
     return out
+
+
+def marker_matches(events: list[FeedEvent], marker: str) -> bool:
+    """Whether anything in the feed starts with ``marker``."""
+    return any(lunch_with_marker(ev.title, marker) for ev in events)
 
 
 def feed_days_off(events: list[FeedEvent]) -> frozenset[date]:
@@ -169,9 +214,9 @@ def feed_days_off(events: list[FeedEvent]) -> frozenset[date]:
     return frozenset(ev.day for ev in events if is_no_school(ev.title))
 
 
-def read_menu_feed(text: str) -> MenuFeed:
-    events = read_feed(text)
-    return MenuFeed(feed_menus(events), feed_days_off(events))
+def menu_feed(events: list[FeedEvent], marker: str = "") -> MenuFeed:
+    """A feed's lunches (see :func:`feed_menus`) and days off."""
+    return MenuFeed(feed_menus(events, marker), feed_days_off(events))
 
 
 def _with_note(details: str) -> str:

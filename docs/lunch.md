@@ -32,7 +32,12 @@ under **Configure > Calendars**. There's nothing to keep in Home Assistant:
   Lunch**. Every 6 hours MyDashLight reads it and adds each day's lunch from today on to the lunch
   calendar as an `Ava Lunch: …` event (or fills in that day's plain **Lunch** event, keeping the
   pick): the first item is the dish, the rest goes in the notes.
-  Breakfast (`B: …`) is skipped. A `NO SCHOOL` day in the feed goes on the lunch calendar as an
+  Items labelled `L: …` or `Lunch: …` are lunch and `B: …` or `Breakfast: …` are skipped. An item
+  with no label counts as lunch only when the feed labels none of its items, since in a labelled
+  feed it could be breakfast. If the feed has more than lunch in it, or labels lunch another way,
+  fill in the kid's optional **Lunches start with** box (such as `L:` or `Lunch -`) and only the
+  items that start with it are copied, with that part taken off. Two lunches on one day are joined,
+  `Pizza / Tacos`, so the board shows both. A `NO SCHOOL` day in the feed goes on the lunch calendar as an
   `Ava No School` event, unless the family calendar already has that day off, so the Lunch tab,
   the lunch chips and School days chores know about it. These events carry a private mark, so
   only they follow later changes to the feed (a day off the feed drops is removed again); a menu

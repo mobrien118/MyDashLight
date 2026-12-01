@@ -32,7 +32,7 @@ from .google import (
     GoogleConflict,
     GoogleError,
 )
-from .menu_feed import MenuFeed, feed_changes, read_menu_feed, webcal_to_https
+from .menu_feed import FeedEvent, MenuFeed, feed_changes, menu_feed, read_feed, webcal_to_https
 from .school import (
     MENU_FROM_FEED,
     MENU_MARK,
@@ -61,9 +61,8 @@ class MenuFeedError(Exception):
     """A menu feed couldn't be read, or isn't a calendar."""
 
 
-async def async_read_menu_feed(session: ClientSession, url: str) -> MenuFeed:
-    """Each day's lunch, and the days with no school, in the menu feed at ``url``.
-    Raises :class:`MenuFeedError`."""
+async def async_read_menu_feed(session: ClientSession, url: str) -> list[FeedEvent]:
+    """The events in the menu feed at ``url``. Raises :class:`MenuFeedError`."""
     try:
         async with session.get(webcal_to_https(url), timeout=_FEED_TIMEOUT) as resp:
             if resp.status >= 400:
@@ -82,7 +81,7 @@ async def async_read_menu_feed(session: ClientSession, url: str) -> MenuFeed:
     # A feed cut short would drop the days after the cut, so it isn't used.
     if "END:VCALENDAR" not in text:
         raise MenuFeedError("The feed was cut short")
-    return read_menu_feed(text)
+    return read_feed(text)
 
 
 def lunch_window(today: date) -> tuple[date, date]:
@@ -225,7 +224,7 @@ class LunchCoordinator(DataUpdateCoordinator[SchoolCalendar]):
         if not feeds or self.session is None:
             return
         kid_feeds: dict[str, MenuFeed] = {}
-        read: dict[str, MenuFeed | MenuFeedError] = {}
+        read: dict[str, list[FeedEvent] | MenuFeedError] = {}
         for url in dict.fromkeys(feeds.values()):
             try:
                 read[url] = await async_read_menu_feed(self.session, url)
@@ -238,7 +237,7 @@ class LunchCoordinator(DataUpdateCoordinator[SchoolCalendar]):
                 self.feed_errors[kid] = str(result)
             else:
                 self.feed_errors[kid] = None
-                kid_feeds[kid] = result
+                kid_feeds[kid] = menu_feed(result, self.settings.lunch_markers.get(kid, ""))
         if not kid_feeds:
             self.async_update_listeners()
             return

@@ -13,8 +13,10 @@ from custom_components.mydashlight.menu_feed import (
     feed_changes,
     feed_menus,
     lunch_of_meal,
+    lunch_with_marker,
+    marker_matches,
+    menu_feed,
     read_feed,
-    read_menu_feed,
     webcal_to_https,
 )
 from custom_components.mydashlight.school import MENU_FROM_FEED, MENU_MARK, SchoolCalendar, read_school
@@ -98,13 +100,59 @@ def test_feed_menus() -> None:
         date(2026, 11, 6): FeedMenu("Nachos Supreme w/ Queso", "Southwestern Refried Beans"),
         date(2026, 11, 9): FeedMenu("Create Your Own Pizza", "Parmesan Roasted Broccoli"),
     }
-    # A second lunch the same day is another choice.
-    two = feed_menus(read_feed(FEED.replace("SUMMARY:B: Dutch Waffle", "SUMMARY:L: Chef Salad")))[date(2026, 11, 5)]
-    assert two.dish == "Chef Salad"
-    assert two.details.endswith(
-        "\nOr: Wild Mike's Cheese Pocket w/ Marinara Sauce, Italian Sweet Peas, Fresh Honeydew Slices, "
-        "Choice of Cold Milk"
+    # Two lunches the same day are joined, so the board shows both.
+    two = feed_menus(read_feed(FEED.replace("SUMMARY:B: Dutch Waffle", "SUMMARY:L: Chef Salad\\, Croutons")))
+    assert two[date(2026, 11, 5)] == FeedMenu(
+        "Chef Salad / Wild Mike's Cheese Pocket w/ Marinara Sauce",
+        "Croutons, Choice of Fruit and/or Juice, Choice of Cold Milk\n"
+        "Italian Sweet Peas, Fresh Honeydew Slices, Choice of Cold Milk",
     )
+
+
+def test_unlabelled_items() -> None:
+    """In a feed that labels its meals, an item with no label could be breakfast: it's left out.
+    In a feed that labels nothing, every item is lunch."""
+    # The real feed once had a breakfast with its "B:" left off.
+    mixed = FEED.replace("SUMMARY:B: Dutch Waffle", "SUMMARY:National Hot Chocolate Day! Mini Cinnis")
+    assert feed_menus(read_feed(mixed))[date(2026, 11, 5)].dish == "Wild Mike's Cheese Pocket w/ Marinara Sauce"
+    plain = (
+        FEED.replace("SUMMARY:B: Dutch Waffle\\, ", "SUMMARY:Waffles: ")
+        .replace("SUMMARY:L\\; ", "SUMMARY:")
+        .replace("SUMMARY:L: ", "SUMMARY:")
+    )
+    menus = feed_menus(read_feed(plain))
+    assert menus[date(2026, 11, 6)].dish == "Nachos Supreme w/ Queso"
+    both = "Waffles: Choice of Fruit and/or Juice / Wild Mike's Cheese Pocket w/ Marinara Sauce"
+    assert menus[date(2026, 11, 5)].dish == both
+    assert lunch_of_meal("Mini Cinnis", labelled_feed=True) is None
+    assert lunch_of_meal("L: Pizza", labelled_feed=True) == "Pizza"
+
+
+def test_lunches_start_with() -> None:
+    """With "lunches start with" set, only the items that start with it are lunch."""
+    assert lunch_with_marker("L: Pizza, Peas", "L:") == "Pizza, Peas"
+    assert lunch_with_marker("L; Pizza", "L:") == "Pizza"
+    assert lunch_with_marker("l - Pizza", "L") == "Pizza"
+    assert lunch_with_marker("Lasagna", "L:") is None
+    assert lunch_with_marker("B: Waffles", "L:") is None
+    assert lunch_with_marker("Lunch Entree - Tacos, Rice", "lunch entree") == "Tacos, Rice"
+    assert lunch_with_marker("Lunch Entree", "Lunch Entree") is None
+    assert lunch_with_marker("Pizza", ":") is None
+
+    # A whole school calendar, with lunches among the other events.
+    school_feed = (
+        FEED.replace("SUMMARY:B: Dutch Waffle", "SUMMARY:Pajama Day")
+        .replace("SUMMARY:L\\; ", "SUMMARY:Lunch - ")
+        .replace("SUMMARY:L: Nachos", "SUMMARY:Lunch - Nachos")
+        .replace("SUMMARY:L: Create Your Own Pizza", "SUMMARY:Book Fair")
+    )
+    events = read_feed(school_feed)
+    feed = menu_feed(events, "Lunch -")
+    assert sorted(feed.menus) == [date(2026, 11, 5), date(2026, 11, 6)]
+    assert feed.menus[date(2026, 11, 6)].dish == "Nachos Supreme w/ Queso"
+    assert feed.days_off == frozenset({date(2026, 11, 25)})
+    assert marker_matches(events, "lunch -")
+    assert not marker_matches(events, "L:")
 
 
 def event(event_id: str, title: str, day: str, notes: str = "", feed: bool = False) -> CalendarEvent:
@@ -200,7 +248,7 @@ def test_feed_keeps_the_pick() -> None:
 
 def test_feed_days_off() -> None:
     """The feed's "NO SCHOOL" days are days off: the menus skip them and they go on the calendar."""
-    feed = read_menu_feed(FEED)
+    feed = menu_feed(read_feed(FEED))
     assert feed == MenuFeed(feed_menus(read_feed(FEED)), frozenset({date(2026, 11, 25)}))
     # Winter break, as the district feed lists it: one NO SCHOOL a weekday.
     off = frozenset({date(2026, 12, 23), date(2026, 12, 24), date(2026, 12, 25), date(2026, 12, 28)})
