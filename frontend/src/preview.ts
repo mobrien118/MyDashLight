@@ -199,15 +199,16 @@ function sampleTemplates(kids: string[]): ChoreTemplate[] {
   ];
 }
 
-/** Sample lunches: this month and next, a few Bring days, Thanksgiving-style days off. */
+/** Sample lunches: last month to next, a few Bring days, Thanksgiving-style days off. */
 function sampleLunch(plan: Plan): LunchPayload {
   const today = nowIn(plan.time_zone).date;
-  const first = `${today.slice(0, 7)}-01`;
+  const thisMonth = `${today.slice(0, 7)}-01`;
   const [y, m] = today.split("-").map(Number);
+  const first = new Date(Date.UTC(y!, m! - 2, 1)).toISOString().slice(0, 10);
   const last = new Date(Date.UTC(y!, m! + 1, 0)).toISOString().slice(0, 10);
   const kids = plan.people?.kids ?? [];
   // The 4th Wednesday to Friday of this month off for everyone, like Thanksgiving.
-  const wed = addDays(first, ((2 - weekday(first) + 7) % 7) + 21);
+  const wed = addDays(thisMonth, ((2 - weekday(thisMonth) + 7) % 7) + 21);
   const picks = (every: number[], kid: number): Record<string, "bring" | "buy"> => {
     const out: Record<string, "bring" | "buy"> = {};
     for (let d = first; d <= last; d = addDays(d, 1)) {
@@ -215,7 +216,8 @@ function sampleLunch(plan: Plan): LunchPayload {
     }
     return out;
   };
-  // Two schools' menus: the first kid's, and the others'. Next month's isn't in yet.
+  // Two schools' menus, last month's and this month's: the first kid's, and the others'. Next
+  // month's isn't in yet.
   const dishes = [
     ["Chicken tenders", "Cheese pizza", "Beef tacos", "Mac & cheese", "Orange chicken", "Hamburger", "Pancakes & sausage"],
     ["Pizza dippers", "Corn dog", "Chicken nuggets", "Spaghetti & meatballs", "Grilled cheese & tomato soup", "Walking taco"],
@@ -237,7 +239,7 @@ function sampleLunch(plan: Plan): LunchPayload {
     const out: Record<string, { dish: string; details: string }> = {};
     const list = dishes[school]!;
     let n = 0;
-    for (let d = first; d <= addDays(first, 30) && d.slice(0, 7) === first.slice(0, 7); d = addDays(d, 1)) {
+    for (let d = first; d.slice(0, 7) <= today.slice(0, 7); d = addDays(d, 1)) {
       if (weekday(d) < 5) out[d] = { dish: list[n++ % list.length]!, details: `${sides[school]![n % 3]}\n\nFrom the school's menu feed.` };
     }
     return out;

@@ -3029,6 +3029,10 @@ export const styles = css`
   .lunch-day.past {
     opacity: 0.4;
   }
+  /* A month that's over is there to be read, against the school's lunch bill. */
+  .lunch-grid.over .lunch-day.past {
+    opacity: 0.85;
+  }
   .lunch-day.today {
     box-shadow:
       0 0 0 2px var(--surface),
