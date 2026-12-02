@@ -830,6 +830,10 @@ export class MyDashLightBoard extends LitElement {
     for (const h of this.board.dayHeads) if (h.y <= top + 1) cur = h;
     // The pinned heading redraws only when the day changes, not on every scroll.
     if (this.pinDay !== cur.date) this.pinDay = cur.date;
+    // The next day's heading pushes the pinned one up and out, rather than sliding in under it.
+    const next = this.board.dayHeads[this.board.dayHeads.indexOf(cur) + 1];
+    const push = next ? Math.min(0, next.y - top - cur.h) : 0;
+    el.style.setProperty("--pin-push", `${push}px`);
     // The way back to today shows once it's scrolled away: off today, or in Timeline, well off now.
     let away: string | null = null;
     const spot = this.nowSpot();

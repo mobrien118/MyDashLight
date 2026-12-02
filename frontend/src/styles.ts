@@ -686,6 +686,7 @@ export const styles = css`
     position: sticky;
     top: 56px;
     z-index: 5;
+    transform: translateY(var(--pin-push, 0px));
     margin-bottom: -36px;
     overflow: hidden;
   }
@@ -1290,6 +1291,10 @@ export const styles = css`
     line-height: 16px;
     font-weight: 700;
     white-space: nowrap;
+  }
+  /* Compact: a narrow column wraps the top line between the leave and home times. */
+  .trip.list .l1 {
+    white-space: normal;
   }
   .kid-dot {
     width: 10px;

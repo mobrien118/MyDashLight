@@ -31,7 +31,7 @@ import {
   FOLD_H,
   type Board,
 } from "../src/layout.ts";
-import { OWN_COLOR, andList, eventColor, goingWithout, ownerName } from "../src/layout.ts";
+import { OWN_COLOR, andList, compactLead, eventColor, goingWithout, ownerName, tripStops } from "../src/layout.ts";
 import { sampleWeek } from "./helpers.ts";
 import type { PlanEvent } from "../src/types.ts";
 
@@ -355,10 +355,21 @@ test("a car box shows only whole lines of its route", () => {
   assert.equal(rideLines(200), 3);
 });
 
-test("compact: things read in time order, and a kid along sits beside the trip", () => {
+test("compact: things read in start order, a kid along sits beside the trip, and the margin has no times", () => {
   const b = layout(plan, "compact", 1160, today);
   for (const day of plan.days) {
-    const cards = b.cards.filter((c) => c.key.startsWith(day.date) && !c.event.own);
+    const mine = (key: string) => key.startsWith(`${day.date}|`);
+    const boxes = [
+      ...b.cards.filter((c) => mine(c.key)).map((c) => ({ x: c.x, y: c.y, h: c.h })),
+      ...b.trips.filter((t) => mine(t.key)).map((t) => ({ x: t.x, y: t.y, h: t.h })),
+      ...b.rides.filter((r) => mine(r.key)).map((r) => ({ x: r.x, y: r.y, h: r.h })),
+    ];
+    // Nothing in a column overlaps.
+    for (const p of boxes)
+      for (const q of boxes)
+        if (p !== q && p.x === q.x && p.y < q.y) assert.ok(p.y + p.h <= q.y, `${day.date}: boxes overlap`);
+    // Later always sits lower, in any column, unless its kid's trip there left earlier.
+    const cards = b.cards.filter((c) => mine(c.key) && !c.event.own && c.event.drop === "none");
     for (const x of cards)
       for (const y of cards) {
         if (x.event.start < y.event.start) assert.ok(x.y < y.y, `${x.event.title} starts before ${y.event.title}`);
@@ -372,8 +383,41 @@ test("compact: things read in time order, and a kid along sits beside the trip",
     assert.equal(r.show2, false);
     assert.ok(b.trips.some((t) => t.y === r.y), `${r.key} is level with its trip`);
   }
-  // Each row's start time is in the margin.
-  assert.ok(b.hours.some((h) => /^\d+:\d\d [AP]M$/.test(h.label)));
+  // Every card says its own time, so the margin has none.
+  assert.equal(b.hours.length, 0);
+});
+
+test("compact: a kid's activity sits level with the trip that takes them", () => {
+  const b = layout(plan, "compact", 1160, today);
+  let seen = 0;
+  for (const day of plan.days)
+    for (const r of day.rides) {
+      const e = day.events.find((x) => r.serves.includes(x.id) && !x.own && r.start != null && r.start <= x.start);
+      const o = day.drivers[r.driver]?.outings.find((o) => o.start != null && o.start <= r.start! && r.start! <= (o.end ?? o.start));
+      if (!e || !o || r.own === false) continue;
+      const card = b.cards.find((c) => c.key.startsWith(`${day.date}|`) && c.event.id === e.id && c.x !== undefined);
+      const trip = b.trips.find((t) => t.key.startsWith(`${day.date}|trip|${r.driver}|`) && t.l1.startsWith(o.lead.replace(/ /g, "\u00a0")));
+      if (!card || !trip) continue;
+      if (b.cards.some((c) => c !== card && c.x === card.x && c.y < card.y && c.y + c.h > trip.y)) continue;
+      assert.equal(card.y, trip.y, `${e.title} beside ${o.lead}`);
+      seen++;
+    }
+  assert.ok(seen > 0);
+});
+
+test("compact: a trip going straight home skips leaving its last place, and its top line breaks between the times", () => {
+  const trip = { lines: ["11:20  Office party", "1:30  Leave Office party", "2:04  Home"], home: "Home" };
+  assert.deepEqual(tripStops(trip), ["11:20  Office party"]);
+  // Leaving one place for another stays.
+  assert.deepEqual(tripStops({ lines: ["3:40  Piano studio", "4:30  Leave Piano studio", "4:45  Soccer fields, pick up Cleo", "5:00  Home"] }), [
+    "3:40  Piano studio",
+    "4:30  Leave Piano studio",
+    "4:45  Soccer fields, pick up Cleo",
+  ]);
+  assert.equal(compactLead("Leave 10:45", "2:04"), "Leave\u00a010:45 · home\u00a02:04");
+  assert.equal(compactLead("Leave 3:30", null), "Leave\u00a03:30");
+  // A narrow box takes the top line on two rows.
+  assert.ok(compactTripHeight([], 120, compactLead("Leave 10:45", "2:04"), 2) > compactTripHeight([], 400, compactLead("Leave 10:45", "2:04"), 2));
 });
 
 test("compact: ride lines are a car and arrows on one line", () => {
@@ -448,7 +492,7 @@ test("compact: a trip away fills the parent's column for the day, without making
   assert.equal(box(away).y + box(away).h, bottom);
 });
 
-test("compact: a long block reaches down past what starts during it in other columns", () => {
+test("compact: a block that lasts all day fills its column to the bottom of the day", () => {
   const p = sampleWeek();
   p.days[3]!.drivers["dad"]!.outings = [];
   p.days[3]!.drivers["dad"]!.busy = [{ start: 0, end: 1439, title: "Conference" }];
