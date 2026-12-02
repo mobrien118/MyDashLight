@@ -35,7 +35,7 @@ export interface KidLunches {
 
 export interface LunchPayload {
   today: string;
-  /** The days read from the calendars, "2026-11-01" to "2026-12-31". */
+  /** The days read from the calendars: the 1st of last month to the end of next month, "2026-10-01" to "2026-12-31". */
   first: string;
   last: string;
   kids: KidLunches[];
@@ -178,12 +178,13 @@ export function offLabel(title: string): string {
   return rest || "No school";
 }
 
-/** How many school days left this month bring and buy, from today on. */
-export function monthCounts(cells: LunchCell[][]): { bring: number; buy: number } {
+/** How many school days left this month bring and buy, from today on; with `whole`, every school
+ * day of the month, for a month that's over. */
+export function monthCounts(cells: LunchCell[][], whole = false): { bring: number; buy: number } {
   let bring = 0;
   let buy = 0;
   for (const c of cells.flat()) {
-    if (c.outside || c.past || !c.lunch) continue;
+    if (c.outside || (c.past && !whole) || !c.lunch) continue;
     if (c.lunch === "bring") bring++;
     else buy++;
   }

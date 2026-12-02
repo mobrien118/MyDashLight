@@ -45,8 +45,11 @@ under **Configure > Calendars**. There's nothing to keep in Home Assistant:
   its days off, so a break that only shows up on the school's own calendar still needs a No School
   event on the family calendar.
 
-Tap **Lunch** at the top of the kitchen app for this month and next, a card per kid with Monday to
-Friday like the printed menu. Tap a day to switch it between Buy and Bring, or tap a weekday's name
+Tap **Lunch** at the top of the kitchen app for this month, a card per kid with Monday to
+Friday like the printed menu. The arrows by the month's name go on to next month, or back to last
+month to check the days each kid bought against the school's lunch bill: a month that's over can't
+be changed, and each card counts all its Bring and Buy days (a day nobody picked counts as the
+kid's default). Tap a day to switch it between Buy and Bring, or tap a weekday's name
 to make every one left that month Bring (or Buy, when they all are already). Each tap adds, changes or removes the kid's event that day on
 the lunch calendar. Days off are drawn hatched with their name underneath. Each day shows its menu; tap
 **Edit menus** to add or change one, for one kid or several at once. Each kid's column on
@@ -58,7 +61,7 @@ school days, and its turns count school days, so a day off doesn't change whose 
 the calendars can't be read, School days chores are left as they are until they can.
 
 The actions: `mydashlight.get_lunches` returns each kid's school days off, picks and default from
-the 1st of this month to the end of next month; `mydashlight.set_lunch` sets a kid's lunch on one
+the 1st of last month to the end of next month; `mydashlight.set_lunch` sets a kid's lunch on one
 or more dates to `bring`, `buy` or `default` (removes the pick); `mydashlight.set_lunch_menu`
 sets the menu on a date for some kids (an empty `menu` removes it). The app subscribes to
 `{"type": "mydashlight/lunch/subscribe"}`.

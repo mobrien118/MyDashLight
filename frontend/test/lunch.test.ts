@@ -98,6 +98,8 @@ test("the month grid is school weeks, Monday to Friday", () => {
   assert.equal(last[1]!.menu, null);
   // From today on: Nov 4–24 and Nov 30 (15 school days), two of them Bring.
   assert.deepEqual(monthCounts(weeks), { bring: 2, buy: 14 });
+  // Once the month is over, all its school days count, to check against the lunch bill.
+  assert.deepEqual(monthCounts(weeks, true), { bring: 2, buy: 16 });
 });
 
 test("a day off's name", () => {

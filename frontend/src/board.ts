@@ -2710,7 +2710,9 @@ export class MyDashLightBoard extends LitElement {
         <span class="chores-hint"
           >${this.menuMode
             ? "Tap a day to add or change what’s served."
-            : "Tap a day to switch between Buy and Bring. Tap a weekday to set the whole month."}</span
+            : month < monthOf(data.today)
+              ? "This month is over, so its lunches can’t be changed."
+              : "Tap a day to switch between Buy and Bring. Tap a weekday to set the whole month."}</span
         >
         <button
           type="button"
@@ -2744,7 +2746,9 @@ export class MyDashLightBoard extends LitElement {
   private renderLunchCard(data: LunchPayload, k: KidLunches, month: string, wide: boolean): TemplateResult {
     const color = this.kidColorOf(k.id);
     const weeks = monthGrid(data, k, month, this.lunchDraft);
-    const counts = monthCounts(weeks);
+    // A month that's over counts all its school days, to check against the school's lunch bill.
+    const over = month < monthOf(data.today);
+    const counts = monthCounts(weeks, over);
     const cells = weeks.flat();
     const days = cells.filter((c) => !c.outside && !c.past && c.lunch);
     const offs = k.days_off.filter((d) => monthOf(d.first) <= month && month <= monthOf(d.last));
@@ -2759,9 +2763,12 @@ export class MyDashLightBoard extends LitElement {
         to,
       );
     };
-    const sub = days.length
-      ? `${counts.bring} Bring · ${counts.buy} Buy${month === monthOf(data.today) ? " left this month" : ""}`
-      : "No school days left this month";
+    const sub =
+      counts.bring + counts.buy
+        ? `${counts.bring} Bring · ${counts.buy} Buy${month === monthOf(data.today) ? " left this month" : ""}`
+        : over
+          ? "No school days this month"
+          : "No school days left this month";
     return html`<section class="chore-col lunch-card ${wide ? "wide" : ""}" style="--c:${color.color};--rgb:${color.rgb};--k:${color.ink}" aria-label=${`${k.name}’s lunches`}>
       <div class="chore-head">
         <span class="avatar" aria-hidden="true">${initial(k.name)}</span>
@@ -2786,7 +2793,7 @@ export class MyDashLightBoard extends LitElement {
       ${k.menu_feed && !k.menu_feed.ok
         ? html`<p class="field-hint bad">Couldn’t read the school menu feed${k.menu_feed.error ? `: ${k.menu_feed.error}` : ""}.</p>`
         : nothing}
-      <div class="lunch-grid" role="grid" aria-label=${`${k.name}, ${monthTitle(month)}`}>
+      <div class="lunch-grid ${over ? "over" : ""}" role="grid" aria-label=${`${k.name}, ${monthTitle(month)}`}>
         ${["Mon", "Tue", "Wed", "Thu", "Fri"].map(
           (w, i) => html`<button
             type="button"
