@@ -1971,11 +1971,6 @@ export class MyDashLightBoard extends LitElement {
         status = `Updated ${ago(new Date(plan.updated), new Date(), tz)}`;
       }
     }
-    const seg = (m: Mode, label: string, icon: TemplateResult, hint: string): TemplateResult => html`
-      <button type="button" class="seg-btn" title=${hint} aria-pressed=${this.mode === m ? "true" : "false"} @click=${() => this.setMode(m)}>
-        ${icon}<span class="seg-label">${label}</span>
-      </button>
-    `;
     const page = (p: Page, label: string, icon: TemplateResult): TemplateResult => html`
       <button type="button" class="seg-btn" aria-pressed=${this.page === p ? "true" : "false"} @click=${() => this.setPage(p)}>
         ${icon}<span class="seg-label">${label}</span>
@@ -2007,23 +2002,6 @@ export class MyDashLightBoard extends LitElement {
               }}>
                 <span class="attn-label">Needs attention</span> <span class="count">${problems}</span>
               </button>`}
-          <!-- Views first: they go on Chores, so the page switch stays put at the edge. -->
-          ${this.page !== "rides"
-            ? nothing
-            : html`<div role="group" aria-label="View" class="seg">
-            ${seg(
-              "timeline",
-              "Timeline",
-              svg`<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="1" width="14" height="3" rx="1.5" fill="currentColor"/><rect x="2" y="8" width="14" height="3" rx="1.5" fill="currentColor" opacity="0.55"/><rect x="2" y="14" width="14" height="3" rx="1.5" fill="currentColor"/></svg>`,
-              "Spacing matches the clock",
-            )}
-            ${seg(
-              "compact",
-              "Compact",
-              svg`<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="3" width="14" height="3" rx="1.5" fill="currentColor"/><rect x="2" y="7.5" width="14" height="3" rx="1.5" fill="currentColor"/><rect x="2" y="12" width="14" height="3" rx="1.5" fill="currentColor"/></svg>`,
-              "Everything in order, no time scale",
-            )}
-          </div>`}
           <div role="group" aria-label="Page" class="seg pages">
             ${page("rides", "Rides", svg`<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11a2 2 0 0 1 2 2v4a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H9a2 2 0 0 1-4 0H4a1 1 0 0 1-1-1v-4a2 2 0 0 1 2-2zm2.2 0h9.6l-1.1-3H8.3zM7 15.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm10 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>`)}
             ${page("chores", "Chores", svg`<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M4 6.5l2 2 3.5-3.5M4 15.5l2 2 3.5-3.5M13 7h7M13 16h7"/></svg>`)}
@@ -2033,6 +2011,25 @@ export class MyDashLightBoard extends LitElement {
       </header>
       ${problem ? this.renderProblem(problem) : nothing}
     `;
+  }
+
+  /**
+   * The one switch between the views, in the empty corner above the times it changes. It shows
+   * what a tap does: arrows apart to spread the day out by the clock, arrows together to close it up.
+   */
+  private renderViewToggle(): TemplateResult {
+    const expand = this.mode === "compact";
+    const label = expand ? "Expand" : "Condense";
+    const hint = expand ? "Expand to Timeline: spacing matches the clock" : "Condense to Compact: everything in order, no time scale";
+    const arrows = expand
+      ? svg`<path d="M12 9V2.5M8.5 6 12 2.5 15.5 6M12 15v6.5M8.5 18l3.5 3.5 3.5-3.5"/>`
+      : svg`<path d="M12 1.5V8M8.5 4.5 12 8l3.5-3.5M12 22.5V16M8.5 19.5 12 16l3.5 3.5"/>`;
+    return html`<div class="corner">
+      <button type="button" class="view-toggle" title=${hint} aria-label=${hint} @click=${() => this.setMode(expand ? "timeline" : "compact")}>
+        ${svg`<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/>${arrows}</svg>`}
+        <span class="vt-label">${label}</span>
+      </button>
+    </div>`;
   }
 
   /**
@@ -2389,6 +2386,7 @@ export class MyDashLightBoard extends LitElement {
         @touchstart=${this.touchListener}
       >
         <div class="heads" style="width:${W}px">
+          ${this.renderViewToggle()}
           ${b.columns.map(
             (c) => html`<div class="col-head ${c.kind} ${isLeader(this.chores, c.id) ? "leader" : ""}" style="left:${c.x}px;width:${c.w}px;--c:${c.dot};--rgb:${c.rgb}">
               <span class="avatar ${c.kind}" aria-hidden="true">${initial(c.name)}</span>
