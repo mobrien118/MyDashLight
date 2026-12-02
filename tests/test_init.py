@@ -88,9 +88,9 @@ async def test_setup_sync_and_unload(hass: HomeAssistant, google: FakeGoogle, fr
     assert len(data.days) == 7
     assert data.event_counts == {AVA: 1, BEN: 1, "mom": 1, "dad": 0}
     # One request for the family calendar, for today until 6 AM a week from today. It's also
-    # read with the lunch calendar for lunches, from the 1st of this month to the end of next month.
-    rides = [u for u in google.calls if u.query["timeMin"] != "2026-11-01T00:00:00-05:00"]
-    lunch = [u for u in google.calls if u.query["timeMin"] == "2026-11-01T00:00:00-05:00"]
+    # read with the lunch calendar for lunches, from the 1st of last month to the end of next month.
+    rides = [u for u in google.calls if u.query["timeMin"] != "2026-10-01T00:00:00-05:00"]
+    lunch = [u for u in google.calls if u.query["timeMin"] == "2026-10-01T00:00:00-05:00"]
     assert {u.query["timeMin"] for u in rides} == {"2026-11-03T00:00:00-06:00"}
     assert {u.query["timeMax"] for u in rides} == {"2026-11-10T06:00:00-06:00"}
     assert {u.query["timeMax"] for u in lunch} == {"2027-01-01T00:00:00-06:00"}

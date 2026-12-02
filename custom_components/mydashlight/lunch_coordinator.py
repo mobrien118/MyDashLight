@@ -1,8 +1,9 @@
 """Reads the lunch calendar for each kid's lunches and picks, and the family calendar for
 school days off, and saves picks and menus on the lunch calendar.
 
-Both are read from the first of this month to the end of next month, so the Lunch tab can show
-both months and the chore engine knows the school days it plans for. On the lunch calendar each
+Both are read from the 1st of last month to the end of next month, so the Lunch tab can show
+last month to check against the school's lunch bill, and the chore engine knows the school days
+it plans for. On the lunch calendar each
 title starts with the kid's name ("Ava Lunch: Pizza"); everything else here sees "Lunch: Pizza"
 as if it were on the kid's own calendar.
 """
@@ -85,9 +86,10 @@ async def async_read_menu_feed(session: ClientSession, url: str) -> list[FeedEve
 
 
 def lunch_window(today: date) -> tuple[date, date]:
-    """The first and last day read: the 1st of this month to the end of next month."""
-    first = date(today.year, today.month, 1)
-    return first, next_month(next_month(first)) - timedelta(days=1)
+    """The first and last day read: the 1st of last month to the end of next month."""
+    this_month = date(today.year, today.month, 1)
+    first = (this_month - timedelta(days=1)).replace(day=1)
+    return first, next_month(next_month(this_month)) - timedelta(days=1)
 
 
 class LunchCoordinator(DataUpdateCoordinator[SchoolCalendar]):

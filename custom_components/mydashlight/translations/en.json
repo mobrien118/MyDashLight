@@ -520,7 +520,7 @@
     },
     "get_lunches": {
       "name": "Get lunches",
-      "description": "Returns each kid's lunch picks and days with no school, from the 1st of this month to the end of next month."
+      "description": "Returns each kid's lunch picks and days with no school, from the 1st of last month to the end of next month."
     },
     "set_lunch": {
       "name": "Set lunch",

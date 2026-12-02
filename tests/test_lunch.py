@@ -4,6 +4,7 @@ the picks."""
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
@@ -16,6 +17,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.mydashlight.const import DOMAIN
+from custom_components.mydashlight.lunch_coordinator import lunch_window
 
 from .common import AVA, BEN, FAMILY, LUNCH, OPTIONS, FakeGoogle, FakeTasks, all_day, make_entry, setup_credentials
 from .test_menu_feed import FEED
@@ -79,13 +81,20 @@ BRING = "--- Lunch ---\nPick: Bring"
 BUY = "--- Lunch ---\nPick: Buy"
 
 
+def test_lunch_window_reaches_back_to_last_month() -> None:
+    # Last month stays readable all this month, to check against the school's lunch bill.
+    assert lunch_window(date(2026, 12, 1)) == (date(2026, 11, 1), date(2027, 1, 31))
+    assert lunch_window(date(2027, 1, 31)) == (date(2026, 12, 1), date(2027, 2, 28))
+    assert lunch_window(date(2026, 3, 15)) == (date(2026, 2, 1), date(2026, 4, 30))
+
+
 async def test_reads_picks_and_days_off(hass: HomeAssistant, google: FakeGoogle) -> None:
     google.add(FAMILY, **all_day("off", "Ava No School – Thanksgiving Break", "2026-11-25", "2026-11-28"))
     google.add(LUNCH, **all_day("b1", "Ava Lunch", "2026-11-05", "2026-11-06", description=BRING))
     google.add(LUNCH, **all_day("b2", "Ben Lunch", "2026-11-06", "2026-11-07", description=BUY))
     await load(hass)
     lunches = await call(hass, "get_lunches")
-    assert lunches["first"] == "2026-11-01"
+    assert lunches["first"] == "2026-10-01"
     assert lunches["last"] == "2026-12-31"
     assert lunches["status"] == {"ok": True, "error": None}
     ava, ben = lunches["kids"]
