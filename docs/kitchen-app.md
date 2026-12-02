@@ -12,7 +12,9 @@ for the week. The board has two views, switched by the button in its top-left co
 and opens Timeline; in Timeline it says **Condense**, with arrows pointing together, and goes back.
 
 - **Compact**, the default, drops the time scale: everything sits in start order, so anything that
-  starts later sits a little lower, in any column, and every card and trip says its own time. A
+  starts later sits lower, in any column, and every card and trip says its own time. Where
+  there's room it sits well down the card before it (halfway, or thirds for two), so it never looks
+  level with something earlier, but never so far that the day gets longer. A
   kid's activity sits level with the trip that takes them, and so does a kid riding along. Nothing
   is cut off: long titles wrap onto a second line, and each card and trip is just as tall as what's
   on it. Something that lasts the rest of the day, like a conference or a trip away, fills its

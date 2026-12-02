@@ -1925,28 +1925,79 @@ export function layout(
       (a, b) => a.s - b.s || order.indexOf(a.col) - order.indexOf(b.col),
     );
     const bottom = new Map<string, number>();
-    // Each start time's row: a step below the row before, and below whatever is above in its columns.
-    const rowTop = new Map<number, number>();
-    let prevRow = top - ROW_STEP;
-    for (let i = 0; i < items.length; ) {
-      let j = i;
-      let t = prevRow + ROW_STEP;
-      for (; j < items.length && items[j]!.s === items[i]!.s; j++) {
-        const below = bottom.get(items[j]!.col);
-        if (below != null) t = Math.max(t, below + GAP);
+    // Each start time's row: below the row before, and below whatever is above in its columns.
+    // Rows that only follow the one before (nothing above them in their columns pushes them down)
+    // are spread down the tallest card of the last row that was pushed: halfway for one, thirds
+    // for two, and so on, a step apart at least, so a later start never sits level with an
+    // earlier one. Spreading never makes the day taller: where it would, the run spreads only
+    // as far as fits (a row that would end past the card it follows ends with it instead).
+    type Row = { s: number; pushed: boolean; tall: number };
+    const placeRows = (
+      spread: Map<number, { anchor: number; at: number }> | null,
+    ): { rows: Row[]; tops: Map<number, number>; end: number } => {
+      bottom.clear();
+      const rows: Row[] = [];
+      const tops = new Map<number, number>();
+      let prevRow = top - ROW_STEP;
+      for (let i = 0; i < items.length; ) {
+        let j = i;
+        let t = prevRow + ROW_STEP;
+        let col = -Infinity;
+        for (; j < items.length && items[j]!.s === items[i]!.s; j++) {
+          const below = bottom.get(items[j]!.col);
+          if (below != null) col = Math.max(col, below + GAP);
+        }
+        const sp = spread?.get(items[i]!.s);
+        if (sp) t = Math.max(t, tops.get(sp.anchor)! + sp.at);
+        const pushed = col > t || !rows.length;
+        t = Math.max(t, col);
+        const used = new Set<string>();
+        let tall = 0;
+        for (let k = i; k < j; k++) {
+          const m = items[k]!;
+          // Two things in one column at the same time still stack.
+          const iy = used.has(m.col) ? bottom.get(m.col)! + GAP : t;
+          used.add(m.col);
+          bottom.set(m.col, iy + m.h);
+          tall = Math.max(tall, iy + m.h - t);
+        }
+        rows.push({ s: items[i]!.s, pushed, tall });
+        tops.set(items[i]!.s, t);
+        prevRow = t;
+        i = j;
       }
-      const used = new Set<string>();
-      for (let k = i; k < j; k++) {
-        const m = items[k]!;
-        // Two things in one column at the same time still stack.
-        const iy = used.has(m.col) ? bottom.get(m.col)! + GAP : t;
-        used.add(m.col);
-        bottom.set(m.col, iy + m.h);
+      return { rows, tops, end: Math.max(top, ...bottom.values()) };
+    };
+    // First with plain steps, to find the runs; then again, spread.
+    const { rows, end } = placeRows(null);
+    const spread = new Map<number, { anchor: number; at: number }>();
+    for (let a = 0; a < rows.length; ) {
+      let b = a + 1;
+      while (b < rows.length && !rows[b]!.pushed) b++;
+      const k = b - a - 1;
+      const run = (share: number): void => {
+        for (let q = 1; q <= k; q++)
+          spread.set(rows[a + q]!.s, {
+            anchor: rows[a]!.s,
+            at: Math.max(ROW_STEP * q, (share * rows[a]!.tall * q) / (k + 1)),
+          });
+      };
+      run(1);
+      if (k && placeRows(spread).end > end + 0.01) {
+        // The most of the spread that keeps the day as it was.
+        let lo = 0;
+        let hi = 1;
+        for (let n = 0; n < 8; n++) {
+          const mid = (lo + hi) / 2;
+          run(mid);
+          if (placeRows(spread).end > end + 0.01) hi = mid;
+          else lo = mid;
+        }
+        run(lo);
       }
-      rowTop.set(items[i]!.s, t);
-      prevRow = t;
-      i = j;
+      a = b;
     }
+    const rowTop = placeRows(spread).tops;
     bottom.clear();
     // What runs to the end of the day (a conference, a trip away), to fill its column below.
     const allDay: { col: string; box: { y: number; h: number } }[] = [];

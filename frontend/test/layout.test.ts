@@ -799,3 +799,22 @@ test("someone not going comes off a shared event instead of calling it off", () 
   const date = { event_id: "dinner", kid: "mom", own: "mom" } as unknown as PlanEvent;
   assert.deepEqual(goingWithout(who(["mom", "dad"]), date), ["dad"]);
 });
+
+test("compact: later starts that only follow the row before are spread down its tallest card", () => {
+  const p = sampleWeek();
+  const day = p.days[0]!;
+  // Nothing on the parents' side, so the kids' first activity leads and the rest follow it.
+  for (const d of Object.values(day.drivers)) {
+    d.outings = [];
+    d.busy = [];
+  }
+  day.rides = [];
+  for (const k of Object.values(day.kids)) k.items = (k.items ?? []).filter((it) => it.type === "act");
+  const b = layout(p, "compact", 1160, today);
+  const cards = b.cards.filter((c) => c.key.startsWith(`${day.date}|`)).sort((x, y) => x.event.start - y.event.start);
+  const [first, second] = cards;
+  assert.ok(first && second && first.x !== second.x);
+  // Well down the first card, not just a step under its top, and never past its bottom.
+  assert.ok(second.y - first.y >= first.h / (cards.length + 1) - 0.01, `${second.y - first.y} of ${first.h}`);
+  assert.ok(second.y - first.y > 5);
+});
