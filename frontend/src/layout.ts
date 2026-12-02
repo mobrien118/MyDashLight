@@ -1,8 +1,8 @@
 // Lays out a week of plans as the ride board: a column per kid, then one per driver.
 //
 // Two ways to read it. Timeline keeps true spacing within each day. Compact has no time scale:
-// everything sits in start order, and a column only skips down to stay in order with the
-// others. Pure module: plain data in, boxes with positions and text out. The board element
+// everything sits in start order, each card saying its own time, and a column only skips down
+// to stay in order with the others. Pure module: plain data in, boxes with positions and text out. The board element
 // only draws them.
 
 import { DRIVER_DOT, DRIVER_RGB, kidColor, type KidColor } from "./colors.ts";
@@ -710,6 +710,7 @@ export const FONTS = {
   time: `400 12px ${FAMILY}`,
   line: `600 12px ${FAMILY}`,
   stop: `400 12px ${FAMILY}`,
+  lead: `700 13px ${FAMILY}`,
 } as const;
 
 /** How many lines a text takes when it wraps at spaces, at about `charW` pixels a character. */
@@ -794,13 +795,25 @@ export function rideLines(h: number): number {
 
 /** A Compact "along with" box: one line, on its driver's trip's row. */
 const ALONG_H = RIDE_CHROME + 2;
-/** How much lower each later start time's row begins, at least. */
-const ROW_STEP = 20;
+/** How much lower each later start time's row begins, at least: enough to see which is first. */
+const ROW_STEP = 5;
 
 /** The time a trip's last stop line says it's home ("6:01  Home", or the hotel's name on a trip), or null. */
 function homeAt(lines: string[], home = "Home"): string | null {
   const m = /^(\d+:\d\d)\s+(.+)$/.exec(lines.at(-1) ?? "");
   return m && m[2] === home ? m[1]! : null;
+}
+
+/**
+ * A Compact trip's stop lines. Home goes up beside the leave time, so it's left off, and so is
+ * leaving the last place on the way straight home ("1:30  Leave Piano studio"): the home time
+ * already says it.
+ */
+export function tripStops(o: { lines: string[]; home?: string | null }): string[] {
+  const home = o.home ?? "Home";
+  if (!homeAt(o.lines, home)) return o.lines;
+  const stops = o.lines.slice(0, -1);
+  return stops.length > 1 && /^\S+\s+Leave /u.test(stops.at(-1)!) ? stops.slice(0, -1) : stops;
 }
 
 /** Place names as a driver's trips say them: home is the hotel while they stay there. */
@@ -1005,13 +1018,35 @@ export function terseStop(text: string, home = "Home"): string {
     .replace(/, pick up (.+)$/u, " ↑\u00a0$1");
 }
 
-/** A Compact trip box: 6px padding top and bottom, the 16px lead line, then a 16px line per stop line, a pixel apart. */
-export function compactTripHeight(stops: string[], boxW: number): number {
+/**
+ * A Compact trip's top line: the leave time, then home's. It breaks only between the two, so a
+ * narrow column never cuts off "home 2:04" or the dots for who's in the car.
+ */
+export function compactLead(lead: string, homeTime: string | null, home = "Home"): string {
+  const glue = (t: string): string => t.replace(/ /gu, "\u00a0");
+  if (!homeTime) return glue(lead);
+  return `${glue(lead)} · ${glue(`${home !== "Home" ? home : "home"} ${homeTime}`)}`;
+}
+
+/** A dot for each kid in the car after the top line: 10px, 5px apart. */
+const KID_DOT_W = 15;
+
+/**
+ * A Compact trip box: 6px padding top and bottom, the top line (16px a line, wrapping beside
+ * the kids' dots), then a 16px line per stop line, a pixel apart.
+ */
+export function compactTripHeight(
+  stops: string[],
+  boxW: number,
+  lead = "",
+  dots = 0,
+): number {
   const rows = stops.reduce(
     (n, t) => n + wrapRows(t, boxW - 20, 7, FONTS.stop),
     0,
   );
-  return 12 + 16 + stops.length + rows * 16 + 1;
+  const leadRows = lead ? wrapRows(lead, boxW - 20 - dots * KID_DOT_W, 7.5, FONTS.lead) : 1;
+  return 12 + leadRows * 16 + stops.length + rows * 16 + 1;
 }
 
 export function layout(
@@ -1777,8 +1812,9 @@ export function layout(
     }
 
     // Compact: no time scale, but it reads in time order. Things that start together share a
-    // row; anything later starts lower, with its start time in the margin. A kid riding along
-    // is on the same row as the driver's trip.
+    // row, and anything later starts a little lower, in any column. Each card and trip says its
+    // own time, so the margin has none. A kid's activity, and a kid riding along, sit level with
+    // the driver's trip that takes them.
     type Item =
       | { col: string; s: number; h: number; kind: "act"; item: KidItem }
       | { col: string; s: number; h: number; kind: "along"; item: KidItem }
@@ -1791,6 +1827,16 @@ export function layout(
           kind: "out";
           out: (typeof outings)[number];
         };
+    // When the trip that takes a kid to ``ev`` leaves, if one does before it starts.
+    const tripStart = (kid: string, ev: string, start: number): number => {
+      const r = day.rides.find((x) => x.kid === kid && x.serves.includes(ev) && n(x.start) <= start);
+      const o = r
+        ? day.drivers[r.driver]?.outings.find(
+            (o) => o.start != null && o.start <= n(r.start) && n(r.start) <= n(o.end, o.start),
+          )
+        : undefined;
+      return Math.min(start, o?.start ?? start);
+    };
     const items: Item[] = [];
     for (const kid of kids) {
       const c = col.get(kid)!;
@@ -1801,7 +1847,7 @@ export function layout(
           if (!e) continue;
           items.push({
             col: kid,
-            s: it.start,
+            s: tripStart(kid, e.id, it.start),
             h: cardHeight(e, c.w, kid, it.clash),
             kind: "act",
             item: it,
@@ -1860,15 +1906,15 @@ export function layout(
       for (const o of dd.outings) {
         if (o.start == null) continue;
         // Each stop wraps rather than getting cut off: the box is the column less its margins and padding.
-        const lines = (
-          homeAt(o.lines, o.home) ? o.lines.slice(0, -1) : o.lines
-        ).map((t) => terseStop(t, o.home));
+        const lines = tripStops(o).map((t) => terseStop(t, o.home));
         items.push({
           col: d,
           s: o.start,
           h: compactTripHeight(
             [...lines, ...(o.warn ? [o.warn] : [])],
             cw - 16,
+            compactLead(o.lead, homeAt(o.lines, o.home), o.home),
+            o.kids.length,
           ),
           kind: "out",
           out: o,
@@ -1879,16 +1925,7 @@ export function layout(
       (a, b) => a.s - b.s || order.indexOf(a.col) - order.indexOf(b.col),
     );
     const bottom = new Map<string, number>();
-    // Where each box landed, and the box itself when a long event can stretch to fill its time.
-    const placed: {
-      col: string;
-      s: number;
-      end: number | null;
-      y: number;
-      h: number;
-      box: { h: number } | null;
-    }[] = [];
-    // Each start time's row: below the row before, and below whatever is above in its columns.
+    // Each start time's row: a step below the row before, and below whatever is above in its columns.
     const rowTop = new Map<number, number>();
     let prevRow = top - ROW_STEP;
     for (let i = 0; i < items.length; ) {
@@ -1907,30 +1944,19 @@ export function layout(
         bottom.set(m.col, iy + m.h);
       }
       rowTop.set(items[i]!.s, t);
-      if (items[i]!.s > 0)
-        board.hours.push({
-          key: `${day.date}|hour|${items[i]!.s}`,
-          y: t + 2,
-          label: clockAmPm(items[i]!.s),
-        });
       prevRow = t;
       i = j;
     }
     bottom.clear();
+    // What runs to the end of the day (a conference, a trip away), to fill its column below.
+    const allDay: { col: string; box: { y: number; h: number } }[] = [];
+    const untilNight = (m: Item): boolean =>
+      (m.kind === "busy" ? m.busy.end : m.kind === "own" ? ownSpan(m.event)[1] : m.kind === "act" ? (events.get(m.item.event ?? "")?.end ?? 0) : 0) >= 1439;
     items.forEach((m, i) => {
       const below = bottom.get(m.col);
       const iy = Math.max(below != null ? below + GAP : top, rowTop.get(m.s)!);
       bottom.set(m.col, iy + m.h);
-      const end =
-        m.kind === "busy"
-          ? m.busy.end
-          : m.kind === "act"
-            ? (events.get(m.item.event ?? "")?.end ?? null)
-            : m.kind === "own"
-              ? ownSpan(m.event)[1]
-              : null;
-      placed.push({ col: m.col, s: m.s, end, y: iy, h: m.h, box: null });
-      board.anchors.push({ t: base + m.s, y: iy });
+      board.anchors.push({ t: base + m.s, y: rowTop.get(m.s)! });
       const c = col.get(m.col)!;
       if (m.kind === "busy") {
         const box: BusyBox = {
@@ -1943,12 +1969,12 @@ export function layout(
           label: busyLabel(m.busy, true),
         };
         board.busy.push(box);
-        placed[placed.length - 1]!.box = box;
+        if (untilNight(m)) allDay.push({ col: m.col, box });
       } else if (m.kind === "out") {
         const o = m.out;
         // Home goes up beside the leave time, a line shorter.
         const home = homeAt(o.lines, o.home);
-        const stopLines = home ? o.lines.slice(0, -1) : o.lines;
+        const stopLines = tripStops(o);
         board.trips.push({
           key: `${day.date}|trip|${m.col}|${i}`,
           x: c.x + 8,
@@ -1956,9 +1982,7 @@ export function layout(
           w: c.w - 16,
           h: m.h,
           target: target(o.target),
-          l1: home
-            ? `${o.lead} · ${o.home && o.home !== "Home" ? o.home : "home"} ${home}`
-            : o.lead,
+          l1: compactLead(o.lead, home, o.home),
           l2: "",
           show2: false,
           l3: "",
@@ -1986,12 +2010,12 @@ export function layout(
           m.col,
         );
         board.cards.push(card);
-        placed[placed.length - 1]!.box = card;
+        if (untilNight(m)) allDay.push({ col: m.col, box: card });
       } else if (m.kind === "act") {
         const e = events.get(m.item.event ?? "")!;
         const card = cardFor(e, c.x, iy, c.w, m.h, m.item.clash, true, m.col);
         board.cards.push(card);
-        placed[placed.length - 1]!.box = card;
+        if (untilNight(m)) allDay.push({ col: m.col, box: card });
       } else {
         const ride = day.rides[m.item.ride ?? -1]!;
         const route = routeOf(
@@ -2018,22 +2042,9 @@ export function layout(
     });
     let maxB = top;
     for (const b of bottom.values()) maxB = Math.max(maxB, b);
-    // An event that runs past others (a day away, a long activity) stretches down across the
-    // things that start while it's on, to show that time is taken. It never makes the day
-    // taller, and stops short of the next thing in its own column.
-    for (const p of placed) {
-      if (!p.box || p.end == null) continue;
-      let reach = p.y + p.h;
-      for (const q of placed) {
-        if (q.col !== p.col && q.s >= p.s && q.s < p.end)
-          reach = Math.max(reach, q.y + q.h);
-      }
-      if (p.end >= 1440) reach = maxB;
-      for (const q of placed)
-        if (q.col === p.col && q.y > p.y) reach = Math.min(reach, q.y - GAP);
-      reach = Math.min(reach, maxB);
-      if (reach > p.y + p.h) p.box.h = reach - p.y;
-    }
+    // The last thing in a column that runs till night fills the rest of the day, without making it taller.
+    for (const { col: c, box } of allDay)
+      if (bottom.get(c) === box.y + box.h) box.h = Math.max(box.h, maxB - box.y);
     y = maxB + PAD + 6;
     board.anchors.push({ t: base + 1439, y });
   });
