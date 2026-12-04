@@ -355,7 +355,7 @@ test("a car box shows only whole lines of its route", () => {
   assert.equal(rideLines(200), 3);
 });
 
-test("compact: things read in start order, a kid along sits beside the trip, and the margin has no times", () => {
+test("compact: things read in start order, a kid along sits beside the trip, and start times line the margin", () => {
   const b = layout(plan, "compact", 1160, today);
   for (const day of plan.days) {
     const mine = (key: string) => key.startsWith(`${day.date}|`);
@@ -383,18 +383,31 @@ test("compact: things read in start order, a kid along sits beside the trip, and
     assert.equal(r.show2, false);
     assert.ok(b.trips.some((t) => t.y === r.y), `${r.key} is level with its trip`);
   }
-  // Each start time is in the margin once, level with its row (rows are a line of text
-  // apart at least, so no time is pushed away from its cards).
+  // Each start time is in the margin once, in order and never touching: level with its row,
+  // or, where rows are closer than a line of text, in a pile centered on those rows.
   const starts = b.hours.filter((h) => h.key.includes("|start|"));
   assert.equal(starts.length, b.hours.length);
   assert.equal(new Set(starts.map((h) => h.key)).size, starts.length);
-  for (const h of starts) {
-    const row = b.anchors.find((a) => a.y === h.y - 6);
-    assert.ok(row, `${h.label} is level with a row`);
+  const rowY = (h: { key: string }): number => {
+    const [date, , s] = h.key.split("|");
+    const base = plan.days.findIndex((d) => d.date === date) * 1440;
+    return b.anchors.find((a) => a.t === base + Number(s))?.y ?? NaN;
+  };
+  const days = new Map<string, typeof starts>();
+  for (const h of starts) days.set(h.key.split("|")[0]!, [...(days.get(h.key.split("|")[0]!) ?? []), h]);
+  let level = 0;
+  for (const hs of days.values()) {
+    hs.sort((x, y) => x.y - y.y);
+    for (let i = 1; i < hs.length; i++) {
+      assert.ok(hs[i]!.y - hs[i - 1]!.y >= 14 - 1e-9, `${hs[i]!.label} touches ${hs[i - 1]!.label}`);
+      assert.ok(rowY(hs[i]!) > rowY(hs[i - 1]!), `${hs[i]!.label} is in start order`);
+    }
+    for (const h of hs) {
+      assert.ok(Math.abs(h.y - 6 - rowY(h)) < 60, `${h.label} stays near its row`);
+      if (Math.abs(h.y - 6 - rowY(h)) < 1e-9) level++;
+    }
   }
-  const days = new Map<string, number[]>();
-  for (const h of starts) days.set(h.key.split("|")[0]!, [...(days.get(h.key.split("|")[0]!) ?? []), h.y]);
-  for (const ys of days.values()) for (let i = 1; i < ys.length; i++) assert.ok(ys[i]! - ys[i - 1]! >= 14);
+  assert.ok(level > starts.length / 2, "most times sit level with their row");
 });
 
 test("compact: a kid's activity sits level with the trip that takes them", () => {

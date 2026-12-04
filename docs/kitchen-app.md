@@ -13,8 +13,8 @@ and opens Timeline; in Timeline it says **Condense**, with arrows pointing toget
 
 - **Compact**, the default, drops the time scale: everything sits in start order, so anything that
   starts later sits lower, in any column, and every card and trip says its own time. Each start
-  time is down the left side, beside the cards that start then; later starts are at least a line
-  lower, so every time has room beside its own cards. Where there's room it sits well down the card before it (halfway, or thirds for two), so it never looks
+  time is down the left side, beside the cards that start then; where several start close
+  together, their times stack in order, centered on those cards. Where there's room it sits well down the card before it (halfway, or thirds for two), so it never looks
   level with something earlier, but never so far that the day gets longer. A
   kid's activity sits level with the trip that takes them, and so does a kid riding along. Nothing
   is cut off: long titles wrap onto a second line, and each card and trip is just as tall as what's

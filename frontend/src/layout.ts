@@ -795,11 +795,12 @@ export function rideLines(h: number): number {
 
 /** A Compact "along with" box: one line, on its driver's trip's row. */
 const ALONG_H = RIDE_CHROME + 2;
-/** How much lower each later start time's row begins, at least: one line of the start times in
- * the margin, so each time sits beside its own cards. */
-const ROW_STEP = 14;
+/** How much lower each later start time's row begins, at least: enough to see which is first. */
+const ROW_STEP = 5;
 /** How far below a row's top its start time sits, to line up with the cards' first line. */
 const START_DROP = 6;
+/** One line of the start times in the margin: how far apart two of them sit, at least. */
+const START_LINE = 14;
 
 /** The time a trip's last stop line says it's home ("6:01  Home", or the hotel's name on a trip), or null. */
 function homeAt(lines: string[], home = "Home"): string | null {
@@ -2001,9 +2002,24 @@ export function layout(
       a = b;
     }
     const rowTop = placeRows(spread).tops;
-    // Each start time in the margin, level with the first line of its cards.
-    for (const [s, t] of rowTop)
-      board.hours.push({ key: `${day.date}|start|${s}`, y: t + START_DROP, label: clockAmPm(s) });
+    // Each start time in the margin, level with the first line of its cards. Rows closer than a
+    // line of text pile their times up, a line apart and centered on where those rows sit.
+    const piles: { s: number[]; want: number; y: number }[] = [];
+    for (const [s, t] of [...rowTop].sort((a, b) => a[1] - b[1])) {
+      let pile = { s: [s], want: t + START_DROP, y: t + START_DROP };
+      for (let prev = piles.at(-1); prev && prev.y + prev.s.length * START_LINE > pile.y; prev = piles.at(-1)) {
+        piles.pop();
+        const n = prev.s.length;
+        const want = (prev.want * n + pile.want * pile.s.length) / (n + pile.s.length);
+        pile = { s: [...prev.s, ...pile.s], want, y: 0 };
+        pile.y = Math.max(top + START_DROP, want - ((pile.s.length - 1) * START_LINE) / 2);
+      }
+      piles.push(pile);
+    }
+    for (const pile of piles)
+      pile.s.forEach((s, i) =>
+        board.hours.push({ key: `${day.date}|start|${s}`, y: pile.y + i * START_LINE, label: clockAmPm(s) }),
+      );
     bottom.clear();
     // What runs to the end of the day (a conference, a trip away), to fill its column below.
     const allDay: { col: string; box: { y: number; h: number } }[] = [];
