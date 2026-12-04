@@ -795,8 +795,11 @@ export function rideLines(h: number): number {
 
 /** A Compact "along with" box: one line, on its driver's trip's row. */
 const ALONG_H = RIDE_CHROME + 2;
-/** How much lower each later start time's row begins, at least: enough to see which is first. */
-const ROW_STEP = 5;
+/** How much lower each later start time's row begins, at least: one line of the start times in
+ * the margin, so each time sits beside its own cards. */
+const ROW_STEP = 14;
+/** How far below a row's top its start time sits, to line up with the cards' first line. */
+const START_DROP = 6;
 
 /** The time a trip's last stop line says it's home ("6:01  Home", or the hotel's name on a trip), or null. */
 function homeAt(lines: string[], home = "Home"): string | null {
@@ -1998,6 +2001,9 @@ export function layout(
       a = b;
     }
     const rowTop = placeRows(spread).tops;
+    // Each start time in the margin, level with the first line of its cards.
+    for (const [s, t] of rowTop)
+      board.hours.push({ key: `${day.date}|start|${s}`, y: t + START_DROP, label: clockAmPm(s) });
     bottom.clear();
     // What runs to the end of the day (a conference, a trip away), to fill its column below.
     const allDay: { col: string; box: { y: number; h: number } }[] = [];

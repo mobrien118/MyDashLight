@@ -383,8 +383,18 @@ test("compact: things read in start order, a kid along sits beside the trip, and
     assert.equal(r.show2, false);
     assert.ok(b.trips.some((t) => t.y === r.y), `${r.key} is level with its trip`);
   }
-  // Every card says its own time, so the margin has none.
-  assert.equal(b.hours.length, 0);
+  // Each start time is in the margin once, level with its row (rows are a line of text
+  // apart at least, so no time is pushed away from its cards).
+  const starts = b.hours.filter((h) => h.key.includes("|start|"));
+  assert.equal(starts.length, b.hours.length);
+  assert.equal(new Set(starts.map((h) => h.key)).size, starts.length);
+  for (const h of starts) {
+    const row = b.anchors.find((a) => a.y === h.y - 6);
+    assert.ok(row, `${h.label} is level with a row`);
+  }
+  const days = new Map<string, number[]>();
+  for (const h of starts) days.set(h.key.split("|")[0]!, [...(days.get(h.key.split("|")[0]!) ?? []), h.y]);
+  for (const ys of days.values()) for (let i = 1; i < ys.length; i++) assert.ok(ys[i]! - ys[i - 1]! >= 14);
 });
 
 test("compact: a kid's activity sits level with the trip that takes them", () => {
