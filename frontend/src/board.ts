@@ -833,7 +833,11 @@ export class MyDashLightBoard extends LitElement {
     // The next day's heading pushes the pinned one up and out, rather than sliding in under it.
     const next = this.board.dayHeads[this.board.dayHeads.indexOf(cur) + 1];
     const push = next ? Math.min(0, next.y - top - cur.h) : 0;
-    el.style.setProperty("--pin-push", `${push}px`);
+    // Set on the pinned heading alone, and only when it moves: set on the scroller, every scroll
+    // made the browser restyle the whole board, which is what made scrolling crawl on the Pi.
+    const pin = this.renderRoot.querySelector<HTMLElement>(".pinned");
+    const shift = `${push}px`;
+    if (pin && pin.style.getPropertyValue("--pin-push") !== shift) pin.style.setProperty("--pin-push", shift);
     // The way back to today shows once it's scrolled away: off today, or in Timeline, well off now.
     let away: string | null = null;
     const spot = this.nowSpot();

@@ -77,6 +77,8 @@ refresh token for your `/mydashlight-kitchen` address. The screen shows a new co
 - Turns off screen blanking, first-run and "restore pages" prompts, the translate bar and
   swipe-to-go-back.
 - Turns off Wi-Fi power saving, which otherwise makes the Pi's Wi-Fi drop out now and then.
+- Keeps the CPU at full speed and turns off smooth scrolling, so taps and scrolling feel quicker
+  on a Pi.
 - Installs the Inter font the board uses, and turns on automatic security updates.
 
 It's safe to run again. Run it with a new address to point the screen somewhere else, or with no
