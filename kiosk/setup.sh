@@ -101,6 +101,7 @@ sudo tee "$LAUNCHER" >/dev/null <<EOF
 . $CONF
 profile="\$HOME/.config/chromium"
 while true; do
+	# Smooth scrolling is off: on a Pi the wheel's glide runs at a low frame rate and feels laggy.
 	# After a power cut Chromium thinks it crashed and offers to restore pages; tell it it didn't.
 	prefs="\$profile/Default/Preferences"
 	if [ -f "\$prefs" ]; then
@@ -118,6 +119,7 @@ while true; do
 		--password-store=basic \\
 		--overscroll-history-navigation=0 \\
 		--disable-pinch \\
+		--disable-smooth-scrolling \\
 		--check-for-update-interval=31536000 \\
 		--autoplay-policy=no-user-gesture-required
 	sleep 2
@@ -185,6 +187,24 @@ WantedBy=timers.target
 EOF
 sudo systemctl daemon-reload
 sudo systemctl enable --now mydashlight-kiosk-refresh.timer >/dev/null
+
+say "Keeping the CPU at full speed"
+# On demand, the CPU starts each tap or scroll slow and speeds up after; at full speed it answers at once.
+sudo tee /etc/systemd/system/mydashlight-cpu-performance.service >/dev/null <<'EOF'
+# Written by MyDashLight kiosk/setup.sh: keeps the CPU at full speed so taps and scrolling respond at once.
+[Unit]
+Description=MyDashLight: CPU at full speed
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo performance > "$g"; done'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now mydashlight-cpu-performance.service >/dev/null
 
 say "Keeping Wi-Fi awake and the screen on"
 if [[ -d /etc/NetworkManager/conf.d ]]; then
