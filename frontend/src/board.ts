@@ -4,6 +4,7 @@
 // the event's notes on Google. It keeps no ride data of its own.
 
 import { LitElement, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
+import { cache } from "lit/directives/cache.js";
 import { repeat } from "lit/directives/repeat.js";
 import { BackendError, calendarProblem, problemLine, type Backend, type StayDrive } from "./backend.ts";
 import { kidColor } from "./colors.ts";
@@ -1927,7 +1928,9 @@ export class MyDashLightBoard extends LitElement {
         <div class="col">
           ${this.renderHeader(plan, att, todo.length)} ${rides ? this.renderBanner(plan) : nothing}
           <main>
-            ${rides
+            ${/* Each tab's page is kept when another is shown, so going back to it doesn't build it
+               all again: on the kitchen's Raspberry Pi that's what made switching tabs lag. */ ""}
+            ${cache(rides
               ? html`<section class="board-area" aria-label="Everyone’s week">
                   ${board && plan ? (quietWeek(plan) ? this.renderQuiet(plan) : this.renderBoard(board)) : this.renderEmpty()}
                   ${board && shown && !quietWeek(shown) ? this.renderDayRail(shown) : nothing}
@@ -1935,7 +1938,7 @@ export class MyDashLightBoard extends LitElement {
                 </section>`
               : this.page === "lunch"
                 ? html`<section class="board-area chores-area" aria-label="Lunch">${this.renderLunch()}</section>`
-                : html`<section class="board-area chores-area" aria-label="Chores">${this.renderChores()}</section>`}
+                : html`<section class="board-area chores-area" aria-label="Chores">${this.renderChores()}</section>`)}
             ${!wide && (this.sheet || this.sel || this.choreEdit || this.whoFor || this.menuEdit || this.forPick || this.outsideAdd)
               ? html`<div class="backdrop" @click=${() => this.closePanel()}></div>
                   ${panel}`
@@ -2698,6 +2701,8 @@ export class MyDashLightBoard extends LitElement {
     // One kid's month can fill the tab, with room for each day's whole menu.
     const shown = data.kids.some((k) => k.id === this.lunchKid) ? this.lunchKid : null;
     const kids = shown ? data.kids.filter((k) => k.id === shown) : data.kids;
+    // Every card stays, the others just hidden while one is expanded: expanding and going back
+    // to everyone then only redraws, instead of building the cards again.
     const status =
       data.status && !data.status.ok
         ? html`<p class="field-hint bad">Couldn’t read the calendars just now${data.status.error ? `: ${data.status.error}` : ""}. Showing the last read.</p>`
@@ -2734,7 +2739,11 @@ export class MyDashLightBoard extends LitElement {
       </div>
       ${status}
       <div class="chore-cols lunch-cols ${shown ? "wide" : ""}" style="--n:${kids.length}">
-        ${kids.map((k) => this.renderLunchCard(data, k, month, shown !== null))}
+        ${repeat(
+          data.kids,
+          (k) => k.id,
+          (k) => this.renderLunchCard(data, k, month, k.id === shown, shown !== null && k.id !== shown),
+        )}
       </div>
       <p class="message-aside">
         Each day’s lunch is an all-day event on the lunch calendar that starts with the kid’s name, like
@@ -2749,7 +2758,7 @@ export class MyDashLightBoard extends LitElement {
     </div>`;
   }
 
-  private renderLunchCard(data: LunchPayload, k: KidLunches, month: string, wide: boolean): TemplateResult {
+  private renderLunchCard(data: LunchPayload, k: KidLunches, month: string, wide: boolean, hidden = false): TemplateResult {
     const color = this.kidColorOf(k.id);
     const weeks = monthGrid(data, k, month, this.lunchDraft);
     // A month that's over counts all its school days, to check against the school's lunch bill.
@@ -2775,7 +2784,7 @@ export class MyDashLightBoard extends LitElement {
         : over
           ? "No school days this month"
           : "No school days left this month";
-    return html`<section class="chore-col lunch-card ${wide ? "wide" : ""}" style="--c:${color.color};--rgb:${color.rgb};--k:${color.ink}" aria-label=${`${k.name}’s lunches`}>
+    return html`<section ?hidden=${hidden} class="chore-col lunch-card ${wide ? "wide" : ""}" style="--c:${color.color};--rgb:${color.rgb};--k:${color.ink}" aria-label=${`${k.name}’s lunches`}>
       <div class="chore-head">
         <span class="avatar" aria-hidden="true">${initial(k.name)}</span>
         <span class="ch-text">
