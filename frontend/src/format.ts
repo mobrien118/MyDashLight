@@ -67,6 +67,12 @@ export function shortDay(isoDate: string): string {
   return SHORT_WEEKDAY.format(asUtc(isoDate));
 }
 
+/** "Thu" for a day in the next week, else "Thu Dec 10", so a day a week or more off isn't mistaken for this week's. */
+export function dayWithin(isoDate: string, today: string): string {
+  const ahead = daysBetween(today, isoDate);
+  return ahead >= 0 && ahead < 7 ? shortDay(isoDate) : `${shortDay(isoDate)} ${shortMonthDay(isoDate)}`;
+}
+
 /** The days between two ISO dates (b minus a). */
 export function daysBetween(a: string, b: string): number {
   return Math.round((asUtc(b).getTime() - asUtc(a).getTime()) / 86_400_000);

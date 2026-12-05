@@ -5,9 +5,9 @@
 
 import { LitElement, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { BackendError, calendarProblem, problemLine, type Backend, type StayDrive } from "./backend.ts";
+import { BackendError, calendarProblem, DAYS, MAX_DAYS, MORE_DAYS, problemLine, type Backend, type StayDrive } from "./backend.ts";
 import { kidColor } from "./colors.ts";
-import { ago, clock, clockAmPm, dayLabel, duration, nowIn, offsetText, shortDay, shortMonthDay } from "./format.ts";
+import { ago, clock, clockAmPm, dayLabel, dayWithin, duration, nowIn, offsetText, shortDay, shortMonthDay } from "./format.ts";
 import {
   DAY_HEAD,
   headAt,
@@ -28,6 +28,8 @@ import {
   minWidth,
   nextUp,
   problemCount,
+  thisWeek,
+  WEEK_DAYS,
   spanText,
   tAt,
   tidyPlan,
@@ -150,6 +152,8 @@ const PANEL_SPACE = 360 + 24 + 56;
 const PHONE = 700;
 /** On the kitchen screen, go back to now after this long without a touch. */
 const IDLE_MS = 3 * 60_000;
+/** How long "Show next week" waits for the extra days before giving up. */
+const MORE_WAIT_MS = 20_000;
 /** Arrive-by and leave-by taps are saved together once they stop. */
 const ARRIVE_SAVE_MS = 1200;
 /** Holding a time stepper's button repeats it after this long, then this often. */
@@ -350,6 +354,7 @@ export class MyDashLightBoard extends LitElement {
     backend: { attribute: false },
     pinDay: { state: true },
     railShown: { state: true },
+    daysWanted: { state: true },
     away: { state: true },
     kiosk: { type: Boolean },
     showMenu: { type: Boolean, attribute: "show-menu" },
@@ -403,6 +408,8 @@ export class MyDashLightBoard extends LitElement {
   declare pinDay: string | null;
   /** The row of days at the board's edge is out, while scrolling or just after. */
   declare railShown: boolean;
+  /** How many days the board asks for: two weeks, or more after "Show next week". */
+  declare daysWanted: number;
   /** Scrolled away from today (or from now, in Timeline): "up|Today", "down|Now", or null. */
   declare away: string | null;
   declare error: BackendError | null;
@@ -476,6 +483,8 @@ export class MyDashLightBoard extends LitElement {
   private clockTimer: ReturnType<typeof setInterval> | null = null;
   private shineTimer: ReturnType<typeof setInterval> | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Gives up on more days that haven't come, so "Show next week" can be tapped again. */
+  private moreTimer: ReturnType<typeof setTimeout> | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   /** What the toast's Undo button does, while the toast is up. */
   private toastUndo: (() => void) | null = null;
@@ -512,6 +521,12 @@ export class MyDashLightBoard extends LitElement {
   /** `?daypicker=off` leaves out the row of days at the board's edge. */
   private readonly urlDayPicker = pageOptions(location.search).daypicker;
   private shownFor: { plan: Plan; key: string; shown: Plan } | null = null;
+  /**
+   * The rides page draws its first week, then the rest a moment later, once that's on screen. The
+   * days after are out of sight below, and drawing them all at once made opening the page slower
+   * on the kitchen's Raspberry Pi.
+   */
+  private firstWeekOnly = true;
   private stopChores: (() => void) | null = null;
   private stopLunch: (() => void) | null = null;
   private scrolledOnce = false;
@@ -524,6 +539,7 @@ export class MyDashLightBoard extends LitElement {
     this.plan = null;
     this.pinDay = null;
     this.railShown = false;
+    this.daysWanted = DAYS;
     this.away = null;
     this.error = null;
     this.problemOpen = false;
@@ -591,7 +607,7 @@ export class MyDashLightBoard extends LitElement {
     this.stopLunch = null;
     this.resize?.disconnect();
     this.resize = null;
-    for (const t of [this.idleTimer, this.toastTimer, this.arriveTimer, this.leaveTimer, this.railTimer]) if (t) clearTimeout(t);
+    for (const t of [this.idleTimer, this.toastTimer, this.arriveTimer, this.leaveTimer, this.railTimer, this.moreTimer]) if (t) clearTimeout(t);
     this.stopHold();
     if (this.clockTimer) clearInterval(this.clockTimer);
     if (this.shineTimer) clearInterval(this.shineTimer);
@@ -620,6 +636,15 @@ export class MyDashLightBoard extends LitElement {
       this.watchedScroller = el;
     }
     if (!el || !this.board) return;
+    if (this.firstWeekOnly && this.plan) {
+      // The first week is drawn: the rest once the screen has a moment.
+      const rest = (): void => {
+        this.firstWeekOnly = false;
+        this.requestUpdate();
+      };
+      if (typeof requestIdleCallback === "function") requestIdleCallback(rest, { timeout: 500 });
+      else setTimeout(rest, 50);
+    }
     if (!this.scrolledOnce && this.plan) {
       this.scrolledOnce = true;
       this.scrollToNow();
@@ -673,6 +698,10 @@ export class MyDashLightBoard extends LitElement {
       (plan) => {
         this.plan = tidyPlan(plan);
         this.error = null;
+        if (this.moreTimer && plan.days.length >= this.daysWanted) {
+          clearTimeout(this.moreTimer);
+          this.moreTimer = null;
+        }
         // The selected event can disappear (moved or deleted in Google).
         if (this.sel && !this.findEvent(this.sel)) this.closeEditor();
       },
@@ -720,8 +749,12 @@ export class MyDashLightBoard extends LitElement {
     const plan = this.plan;
     if (!plan || this.urlPast === "show") return plan;
     const today = this.today();
-    const key = `${today.date}|${today.minutes}`;
-    if (this.shownFor?.plan !== plan || this.shownFor.key !== key) this.shownFor = { plan, key, shown: withoutPast(plan, today) };
+    const firstWeek = this.firstWeekOnly && plan.days.length > WEEK_DAYS;
+    const key = `${today.date}|${today.minutes}|${firstWeek}`;
+    if (this.shownFor?.plan !== plan || this.shownFor.key !== key) {
+      const shown = withoutPast(plan, today);
+      this.shownFor = { plan, key, shown: firstWeek ? { ...shown, days: thisWeek(shown.days) } : shown };
+    }
     return this.shownFor.shown;
   }
 
@@ -894,8 +927,11 @@ export class MyDashLightBoard extends LitElement {
     this.lunchKid = null;
     this.menuMode = false;
     this.page = p;
-    // Back on rides, start at now again.
-    if (p === "rides") this.scrolledOnce = false;
+    // Back on rides, start at now again, with the first week drawn first.
+    if (p === "rides") {
+      this.scrolledOnce = false;
+      this.firstWeekOnly = true;
+    }
   }
 
   /**
@@ -1140,6 +1176,8 @@ export class MyDashLightBoard extends LitElement {
       this.closeEditor();
       this.sheet = false;
       if (this.page !== (this.urlPage ?? "rides")) this.setPage(this.urlPage ?? "rides");
+      // Back to two weeks: more is for a look ahead, not for the kitchen screen to keep.
+      if (this.daysWanted !== DAYS) this.showDays(DAYS);
       if (this.urlView && this.mode !== this.urlView) {
         // Back to the view the address asks for, then to now once it's drawn.
         this.mode = this.urlView;
@@ -2098,7 +2136,7 @@ export class MyDashLightBoard extends LitElement {
     if (next.ongoing) when = "On the road now";
     else if (next.ahead === 0) when = next.inMinutes < 180 ? `Next trip · in ${duration(next.inMinutes)}` : "Next trip · later today";
     else if (next.ahead === 1) when = "Next trip · tomorrow";
-    else when = `Next trip · ${shortDay(next.date)}`;
+    else when = `Next trip · ${dayWithin(next.date, this.today().date)}`;
     const soon = !next.ongoing && next.ahead === 0 && next.inMinutes <= 30;
     const body = html`
       <span class="next-eyebrow">${when}</span>
@@ -2148,7 +2186,7 @@ export class MyDashLightBoard extends LitElement {
       >
         <span aria-hidden="true"></span>
       </button>
-      <nav class="rail" aria-label="Days" ?inert=${!shown}>
+      <nav class="rail ${plan.days.length > 7 ? "weeks" : ""}" aria-label="Days" ?inert=${!shown}>
         ${plan.days.map((d) => {
           const problems = problemCount(d);
           const n = d.events.length;
@@ -2174,6 +2212,39 @@ export class MyDashLightBoard extends LitElement {
         })}
       </nav>
     </div>`;
+  }
+
+  /**
+   * Under the last day: where the board ends, and a quiet button for the week after, up to four
+   * weeks. Asking for more takes a moment, while Home Assistant plans those days.
+   */
+  private renderBoardEnd(label: string, colH: number): TemplateResult {
+    const have = this.plan?.days.length ?? 0;
+    const loading = have < this.daysWanted && this.moreTimer !== null;
+    const more = have < MAX_DAYS && this.backend !== null;
+    return html`<div class="board-end" style="top:${colH + 14}px">
+      <span class="empty">That’s everything through ${label}.</span>
+      ${more
+        ? html`<button type="button" class="more-days" ?disabled=${loading} @click=${() => this.showDays(have + MORE_DAYS)}>
+            ${loading ? "Getting next week…" : "Show next week"}
+          </button>`
+        : nothing}
+    </div>`;
+  }
+
+  /** Asks for `days` days from today: another week, or back to two. */
+  private showDays(days: number): void {
+    const want = Math.min(MAX_DAYS, Math.max(DAYS, days));
+    if (this.moreTimer) clearTimeout(this.moreTimer);
+    this.moreTimer = null;
+    this.daysWanted = want;
+    this.backend?.showDays(want);
+    if ((this.plan?.days.length ?? 0) >= want) return;
+    this.moreTimer = setTimeout(() => {
+      // Never came (no live updates, say): settle for what's there, so the button works again.
+      this.moreTimer = null;
+      this.daysWanted = Math.max(DAYS, this.plan?.days.length ?? DAYS);
+    }, MORE_WAIT_MS);
   }
 
   /** A small button back to today, or to now, once the board has scrolled away from it. */
@@ -2421,9 +2492,7 @@ export class MyDashLightBoard extends LitElement {
               ></div>`,
           )}
           <span class="sep" style="left:${b.sepX}px;height:${colH}px"></span>
-          ${last
-            ? html`<span class="empty board-end" style="top:${colH + 14}px">That’s everything through ${last.label}.</span>`
-            : nothing}
+          ${last ? this.renderBoardEnd(last.label, colH) : nothing}
           ${b.dayHeads.map(
             (d) => html`<div class="day-head" style="top:${d.y}px;width:${W}px;height:${d.h}px">${this.renderHead(d)}</div>`,
           )}
@@ -3797,7 +3866,8 @@ export class MyDashLightBoard extends LitElement {
     if (copy) notes.push(`From: ${copy.feed_name}`);
     const added = this.renderAddedFrom(plan, copy);
 
-    const ahead = day.date === this.today().date ? "" : `${shortDay(day.date)} · `;
+    const today = this.today().date;
+    const ahead = day.date === today ? "" : `${dayWithin(day.date, today)} · `;
     const span = spanText(e);
     const head = html`<div class="ed-head">
         <div class="ed-titles">

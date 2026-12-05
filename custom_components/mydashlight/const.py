@@ -61,8 +61,12 @@ CONF_EVENTS_CALENDAR: Final = "events_calendar"
 CONF_LUNCH_CALENDAR: Final = "lunch_calendar"
 
 UPDATE_SECONDS: Final = 60
-PLAN_DAYS: Final = 7
-"""Today and the six days after it."""
+PLAN_DAYS: Final = 14
+"""What the board shows to start: today and the 13 days after it."""
+MAX_PLAN_DAYS: Final = 28
+"""How far the board's "Show next week" goes: four weeks, today included."""
+DAYS_WANTED: Final = f"{DOMAIN}_days_wanted"
+"""Where each open board says how many days it shows, in ``hass.data``, so the plan covers them."""
 
 SIGNAL_PLAN_UPDATED: Final = f"{DOMAIN}_plan_updated"
 """Sent with the config entry when its plan changes, and with None when it stops."""

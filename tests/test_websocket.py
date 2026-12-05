@@ -38,9 +38,9 @@ async def load(hass: HomeAssistant) -> MockConfigEntry:
     return entry
 
 
-async def subscribe(hass: HomeAssistant, hass_ws_client: WebSocketGenerator) -> Any:
+async def subscribe(hass: HomeAssistant, hass_ws_client: WebSocketGenerator, **extra: Any) -> Any:
     client = await hass_ws_client(hass)
-    await client.send_json_auto_id({"type": "mydashlight/rides/subscribe"})
+    await client.send_json_auto_id({"type": "mydashlight/rides/subscribe", **extra})
     result = await client.receive_json()
     assert result["success"], result
     return client
@@ -66,7 +66,7 @@ async def test_sends_the_plan_then_each_change(
 
     plan = await next_plan(client)
     assert plan is not None
-    assert len(plan["days"]) == 7
+    assert len(plan["days"]) == 14
     assert [e["id"] for e in plan["days"][0]["events"]] == ["piano"]
     assert plan == entry.runtime_data.coordinator.payload()
     assert plan["people"] == {
@@ -144,3 +144,43 @@ async def test_unsubscribe(hass: HomeAssistant, hass_ws_client: WebSocketGenerat
     await client.send_json_auto_id({"type": "unsubscribe_events", "subscription": 1})
     msg = await client.receive_json()
     assert msg["success"], msg
+
+
+async def test_more_days_while_a_board_shows_them(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, google: FakeGoogle
+) -> None:
+    """A board that shows another week gets it planned, until it lets go."""
+    entry = await load(hass)
+    coordinator = entry.runtime_data.coordinator
+    google.add(FAMILY, **timed("camp", "Ben Camp", "2026-11-20T09:00:00-06:00", "2026-11-20T12:00:00-06:00"))
+    await reread(entry)
+    assert len(coordinator.data.days) == 14
+
+    client = await subscribe(hass, hass_ws_client, days=21)
+    # What's planned now comes straight away, then the longer plan once it's made.
+    assert len((await next_plan(client) or {})["days"]) == 14
+    await hass.async_block_till_done(wait_background_tasks=True)
+    plan = await next_plan(client)
+    assert plan is not None
+    assert len(plan["days"]) == 21
+    assert plan["days"][-1]["date"] == "2026-11-23"
+    assert [e["id"] for e in plan["days"][17]["events"]] == ["camp"]
+
+    # Another board that shows two weeks still gets two.
+    other = await subscribe(hass, hass_ws_client)
+    assert len((await next_plan(other) or {})["days"]) == 14
+
+    await client.send_json_auto_id({"type": "unsubscribe_events", "subscription": 1})
+    assert (await client.receive_json())["success"]
+    await reread(entry)
+    assert len(coordinator.data.days) == 14
+
+
+async def test_no_more_than_four_weeks(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, google: FakeGoogle
+) -> None:
+    await load(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "mydashlight/rides/subscribe", "days": 29})
+    result = await client.receive_json()
+    assert not result["success"]

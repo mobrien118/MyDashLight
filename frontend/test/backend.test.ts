@@ -45,7 +45,7 @@ test("reads the week's plan, and changes rides through the mydashlight actions",
     type: "call_service",
     domain: "mydashlight",
     service: "get_plan",
-    service_data: { days: 7 },
+    service_data: { days: 14 },
     return_response: true,
   });
   assert.deepEqual(conn.sent[1], { type: "mydashlight/rides/subscribe" });
@@ -126,6 +126,45 @@ test("errors from Home Assistant come back readable", async () => {
   conn.fail = 3; // home-assistant-js-websocket's "connection lost"
   await assert.rejects(b.applySuggestion("x"), (e: unknown) => e instanceof BackendError && e.code === "connection_lost");
   stop();
+});
+
+test("shows another week by asking Home Assistant for more days", async () => {
+  const conn = new FakeConnection();
+  conn.pushes = true;
+  const b = new HassBackend(conn);
+  const stop = b.watch(
+    () => undefined,
+    () => assert.fail("no error expected"),
+  );
+  await tick();
+  assert.deepEqual(conn.sent[1], { type: "mydashlight/rides/subscribe" });
+  conn.sent = [];
+  b.showDays(21);
+  await tick();
+  assert.deepEqual(conn.sent, [{ type: "mydashlight/rides/subscribe", days: 21 }]);
+  // Never past four weeks, never under two.
+  conn.sent = [];
+  b.showDays(35);
+  b.showDays(3);
+  await tick();
+  assert.deepEqual(conn.sent, [
+    { type: "mydashlight/rides/subscribe", days: 28 },
+    { type: "mydashlight/rides/subscribe" },
+  ]);
+  stop();
+});
+
+test("the preview shows as many days as asked, up to its sample", async () => {
+  const week = sampleWeek();
+  const long = { ...week, days: [...week.days, ...week.days, ...week.days, ...week.days] };
+  const b = new PreviewBackend(long);
+  const got: Plan[] = [];
+  b.watch((p) => got.push(p));
+  await tick();
+  assert.equal(got[0]?.days.length, 14);
+  b.showDays(21);
+  await new Promise((r) => setTimeout(r, 450));
+  assert.equal(got[1]?.days.length, 21);
 });
 
 test("the preview never saves", async () => {
