@@ -3157,6 +3157,9 @@ export const styles = css`
     background: rgba(var(--rgb), 0.1);
   }
   /* One kid's month filling the tab: room for each day's whole menu. */
+  .lunch-card[hidden] {
+    display: none;
+  }
   .lunch-card.wide {
     padding: 16px 16px 14px;
   }

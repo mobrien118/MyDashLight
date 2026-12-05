@@ -120,9 +120,12 @@ export function monthOf(date: string): string {
   return date.slice(0, 7);
 }
 
+// Made once: making a formatter each time was slow on the kitchen's Raspberry Pi.
+const MONTH_YEAR = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
 export function monthTitle(month: string): string {
   const [y, m] = month.split("-").map(Number);
-  return new Date(Date.UTC(y!, m! - 1, 1)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  return MONTH_YEAR.format(new Date(Date.UTC(y!, m! - 1, 1)));
 }
 
 export function nextMonth(month: string, by = 1): string {
