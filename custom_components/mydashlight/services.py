@@ -37,7 +37,7 @@ from .const import (
     ATTR_SUGGESTION,
     ATTR_TIME,
     DOMAIN,
-    PLAN_DAYS,
+    MAX_PLAN_DAYS,
     SCOPE_SERIES,
     SCOPE_THIS,
     SERVICE_APPLY_SUGGESTION,
@@ -63,7 +63,7 @@ if TYPE_CHECKING:
 GET_PLAN_SCHEMA = vol.Schema(
     {
         vol.Optional(ATTR_DATE): cv.date,
-        vol.Optional(ATTR_DAYS, default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=PLAN_DAYS)),
+        vol.Optional(ATTR_DAYS, default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_PLAN_DAYS)),
     }
 )
 _EVENT_FIELDS: dict[vol.Marker, Any] = {

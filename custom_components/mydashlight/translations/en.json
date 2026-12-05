@@ -278,7 +278,7 @@
         },
         "days": {
           "name": "Days",
-          "description": "How many days to return, from 1 to 7."
+          "description": "How many days to return, from 1 to 28. MyDashLight plans two weeks ahead, or up to four while a board shows more."
         }
       }
     },
@@ -699,7 +699,7 @@
       "message": "Couldn't read Google Calendar: {error}"
     },
     "event_not_found": {
-      "message": "MyDashLight isn't planning an event with the id {event}. It may have moved out of the next 7 days, or been deleted."
+      "message": "MyDashLight isn't planning an event with the id {event}. It may have moved out of the days the board shows, or been deleted."
     },
     "write_conflict": {
       "message": "The event kept changing while MyDashLight was saving. Try again."

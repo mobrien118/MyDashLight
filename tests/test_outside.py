@@ -70,7 +70,8 @@ async def load(hass: HomeAssistant, feeds: list[dict[str, Any]] | None = None) -
     entry = make_entry({**OPTIONS, "outside_calendars": [CLUB] if feeds is None else feeds})
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    # The outside calendars are first read in the background, after the plan.
+    await hass.async_block_till_done(wait_background_tasks=True)
     return entry
 
 
