@@ -17,6 +17,8 @@ Press **Configure** on the MyDashLight integration and pick **Outside calendars*
 | **Or one of your Google calendars** | Instead of a link, a calendar already in your Google account, such as one you subscribed to there. Use one or the other. |
 | **Who it's for** | The kids (or parents) whose columns its events go in. Leave it empty for everyone: then its events go in the row across the top of each day. |
 | **Only events with** | Optional. One word or phrase per line; only events whose title has one of them show. A gym that lists every class in the building needs this, such as `(Red)` for one kid's level. |
+| **Arrive early** | Optional. For a calendar that lists the real start, like a game at 10:30: how many minutes early to be there. See [Getting there early](#getting-there-early). |
+| **Its times already include** | Optional. For a calendar whose times are already when to be there, like a coach who puts a 10:30 game in as 10:15: how many minutes later the game itself starts. |
 | **Show on the board** | Turn it off to hide the whole calendar for a while. Nothing added from it changes, and one set to add automatically stops adding. |
 | **Add automatically** | Add its events to your calendar by itself, instead of waiting for a tap. Needs **Who it's for**. See [Adding automatically](#adding-automatically). |
 
@@ -34,6 +36,27 @@ start with) and check the name it gets, "Ben Youth Climbing (Red)" by default. W
 more events with the same title from today on, **All N like it** adds those too (up to four months
 ahead). Once added, it's an ordinary event: it gets rides, reminders and everything else, and its
 dashed card goes away.
+
+## Getting there early
+
+Teams often want the kids there before the game. Some calendars list the game time and leave
+that to you; others, often a coach's, put in the time to be there instead. Set whichever fits on
+the outside calendar, and its games look the same on the board either way: the game at its real
+time, with a strip in front saying "Arrive by 10:15".
+
+- **Arrive early** shows on the calendar's dashed events, and an event added from it gets an
+  `Arrive: 20 min early` line, so the drive there is planned for then.
+- **Its times already include** shows the game at its real time, and an added event gets an
+  `Actual start: 15 min later` line. The drive is planned for the event's start, which is already
+  when to be there.
+
+Both start out as the calendar's setting when you add an event, and you can change them right
+there for that one, or later in the event like any other time. Events added automatically get
+the calendar's settings.
+
+Practices and games often need different times. Add the calendar twice, once with **Only events
+with** `practice` and once with words only the games have (such as `vs` and `@`), each with its
+own times.
 
 ## Adding automatically
 

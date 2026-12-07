@@ -97,7 +97,7 @@ from .google import CalendarInfo, GoogleApiDisabled, GoogleAuthError, GoogleCale
 from .ical import FeedError
 from .lunch_coordinator import MenuFeedError, async_read_menu_feed
 from .menu_feed import FeedEvent, marker_core, marker_matches, webcal_to_https
-from .outside import HORIZON_DAYS, OutsideFeed
+from .outside import HORIZON_DAYS, MAX_LEAD, OutsideFeed
 from .outside_coordinator import async_fetch_feed
 from .routes import Place, RoutesApi, RoutesError, RoutesKeyError, RoutesNoRoute, RoutesQuotaError
 from .settings import HubSettings, kid_id
@@ -387,6 +387,8 @@ CONF_OUTSIDE_PEOPLE = "people"
 CONF_OUTSIDE_MATCH = "match"
 CONF_OUTSIDE_SHOW = "show"
 CONF_OUTSIDE_AUTO = "auto"
+CONF_OUTSIDE_EARLY = "arrive_early"
+CONF_OUTSIDE_BUILT_IN = "built_in"
 CONF_OUTSIDE_DELETE = "delete"
 _ADD = "__add__"
 
@@ -397,6 +399,10 @@ def _outside_label(feed: OutsideFeed, people: Mapping[str, str]) -> str:
     parts = [feed.name, f"For {who}"]
     if feed.match:
         parts.append("only " + ", ".join(f"“{m}”" for m in feed.match))
+    if feed.arrive_early:
+        parts.append(f"arrive {feed.arrive_early} min early")
+    if feed.built_in:
+        parts.append(f"times include {feed.built_in} min")
     if feed.auto:
         parts.append("adds automatically")
     if not feed.show:
@@ -779,6 +785,8 @@ class MyDashLightOptionsFlow(OptionsFlowWithReload):
                     ),
                     show=bool(user_input.get(CONF_OUTSIDE_SHOW, True)),
                     auto=bool(user_input.get(CONF_OUTSIDE_AUTO, False)),
+                    arrive_early=int(user_input.get(CONF_OUTSIDE_EARLY) or 0),
+                    built_in=int(user_input.get(CONF_OUTSIDE_BUILT_IN) or 0),
                 )
                 kept = [feed.as_option() if f.get("id") == feed.id else f for f in saved]
                 if feed.id not in {f.get("id") for f in saved}:
@@ -807,6 +815,8 @@ class MyDashLightOptionsFlow(OptionsFlowWithReload):
                 SelectSelectorConfig(options=people, multiple=True, mode=SelectSelectorMode.LIST)
             ),
             vol.Optional(CONF_OUTSIDE_MATCH, default=list(current.get("match") or [])): _NAMES,
+            vol.Required(CONF_OUTSIDE_EARLY, default=int(current.get("arrive_early") or 0)): _minutes(MAX_LEAD),
+            vol.Required(CONF_OUTSIDE_BUILT_IN, default=int(current.get("built_in") or 0)): _minutes(MAX_LEAD),
             vol.Required(CONF_OUTSIDE_SHOW, default=bool(current.get("show", True))): BooleanSelector(),
             vol.Required(CONF_OUTSIDE_AUTO, default=bool(current.get("auto", False))): BooleanSelector(),
         }

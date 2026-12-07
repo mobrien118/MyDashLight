@@ -27,6 +27,14 @@ export interface PlanEvent {
   arrive_by: number | null;
   /** When the kid has to leave, if before the end: the pick-up is then. Older plans leave it out. */
   leave_by?: number | null;
+  /**
+   * When the activity itself starts (the game), when the calendar's start is really the time to
+   * be there: its Actual start line. Only for showing; rides go by `start`. Null or left out
+   * when it starts at the start (0.32 and later).
+   */
+  actual_start?: number | null;
+  /** When the activity itself ends, when that isn't `end`: its Actual end line. */
+  actual_end?: number | null;
   /** Who rides along on the drop-off: kids, then the other parent (their driver id). On a parent's own event, who goes there and back. */
   along: string[];
   /** Who rides along on the pick-up, the same way. Older plans leave it out. */
@@ -278,6 +286,10 @@ export interface OutsideItem {
   people: string[];
   /** How many of the feed's events from today on share its title, it included. */
   alike: number;
+  /** The feed's Arrive early: minutes early to be there. 0 or left out for none (0.32 and later). */
+  arrive_early?: number;
+  /** The feed's Times already include: minutes after its start the activity itself starts. */
+  built_in?: number;
 }
 
 /** What an outside calendar changed on an event added from it: old and new day and times. */

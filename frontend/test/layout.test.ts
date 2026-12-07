@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  activityTimes,
   attention,
   leaveText,
   columnsFor,
@@ -33,6 +34,7 @@ import {
 } from "../src/layout.ts";
 import { OWN_COLOR, andList, compactLead, eventColor, goingWithout, ownerName, tripStops } from "../src/layout.ts";
 import { sampleWeek } from "./helpers.ts";
+import { clock } from "../src/format.ts";
 import type { PlanEvent } from "../src/types.ts";
 
 const plan = sampleWeek();
@@ -840,4 +842,32 @@ test("compact: later starts that only follow the row before are spread down its 
   // Well down the first card, not just a step under its top, and never past its bottom.
   assert.ok(second.y - first.y >= first.h / (cards.length + 1) - 0.01, `${second.y - first.y} of ${first.h}`);
   assert.ok(second.y - first.y > 5);
+});
+
+test("a game put in as the time to be there shows at its actual start, the same as Arrive early", () => {
+  const padded = structuredClone(plan);
+  const e = padded.days[0]!.events.find((x) => x.arrive_by == null && x.where === "place" && !x.own && x.end - x.start >= 30)!;
+  e.actual_start = e.start + 15;
+  assert.deepEqual(activityTimes(e), { start: e.start + 15, end: e.end, there: e.start, leave: null });
+  const tl = layout(padded, "timeline", 1160, { date: FIRST, minutes: 0 });
+  // The strip in front says when to be there; the card starts at the game.
+  const prep = tl.preps.find((x) => x.key.endsWith(`|prep|${e.id}`));
+  assert.equal(prep?.label, `Arrive by ${clock(e.start)}`);
+  const card = tl.cards.find((c) => c.event.id === e.id)!;
+  assert.ok(card.y > prep!.y);
+  assert.ok(card.time.startsWith(`${clock(e.start + 15)}–${clock(e.end)}`));
+  assert.ok(card.time.includes(` · arrive ${clock(e.start)}`));
+
+  // The same game in at its real time with Arrive early draws the same.
+  const early = structuredClone(plan);
+  const f = early.days[0]!.events.find((x) => x.id === e.id)!;
+  f.start = e.start + 15;
+  f.arrive_by = e.start;
+  assert.deepEqual(activityTimes(f), { start: e.start + 15, end: e.end, there: e.start, leave: null });
+});
+
+test("an activity that ends before the calendar's end says when the pick-up is", () => {
+  const e = { ...plan.days[0]!.events[0]!, start: 600, end: 690, actual_end: 675, leave_by: null, arrive_by: null, actual_start: null };
+  assert.deepEqual(activityTimes(e), { start: 600, end: 675, there: null, leave: 690 });
+  assert.equal(leaveText(e), " · leave 11:30");
 });

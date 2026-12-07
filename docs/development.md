@@ -76,6 +76,7 @@ notes on Google, so they show the same in the app, on phones and in Google Calen
 | `mydashlight.set_attending` | Whether the kid is going (`attending`). Going again also takes an old `NO` off the start of the title |
 | `mydashlight.set_arrive_by` | When the kid gets there, before the start or after it. It's written as minutes early or late (`Arrive: 15 min early`). The traffic margin still comes off it. No time means they get there at the start |
 | `mydashlight.set_leave_by` | When the kid is picked up, before the end or after it, written as minutes early or late (`Leave: 10 min late`). The pick-up is then at that time. No time means they leave at the end |
+| `mydashlight.set_actual_start` | When the activity itself starts, when the event's start is really when to be there, written as minutes later or earlier (`Actual start: 15 min later`). Only what the board shows changes. No time means it starts at the start. `mydashlight.set_actual_end` does the same for the end |
 | `mydashlight.set_take_along` | Who rides along (`kids`, by name: other kids or the other parent) on the `side` you pick, `drop`, `pick` or `both`. When the driver stays, riders go both ways. On a parent's own event, they go there and back. Empty takes nobody along |
 | `mydashlight.set_takes` | How long a parent's errand takes (`minutes`). The errand then fits in any time between the event's start and end. No minutes makes it a set-time event again. Kids' events turn it down |
 | `mydashlight.set_people` | Who an event is for (`people`, by name), saved as a `For:` line in its notes so the title can stay as it is. Empty goes back to the names in the title |
@@ -96,7 +97,7 @@ Nobody gets an update email.
 
 | Action | What it does |
 | --- | --- |
-| `mydashlight.add_outside` | Adds an outside calendar's event (`feed`, `item`, from the plan's `outside`) to the family calendar for `people`, named `title`; with `alike`, every one from today on with the same title too. Answers `{"added": n}` |
+| `mydashlight.add_outside` | Adds an outside calendar's event (`feed`, `item`, from the plan's `outside`) to the family calendar for `people`, named `title`; with `alike`, every one from today on with the same title too. `arrive_early` and `built_in` (minutes) are written as its Arrive and Actual start lines; left out, the outside calendar's own settings count. Answers `{"added": n}` |
 | `mydashlight.remove_outside` | Deletes every event added from one outside calendar (`feed`), from today on. Answers `{"removed": n}` |
 | `mydashlight.answer_outside` | Answers an outside calendar set to add automatically that's waiting with more than 10 events to add at once: `add` true adds them all, false leaves them off. Answers `{"added": n}` |
 | `mydashlight.settle_outside` | Answers the board's question about an added `event`: `keep` or `remove` one the outside calendar dropped, `theirs` or `ours` for one both sides changed |

@@ -39,7 +39,7 @@ from typing import Any, Final, Literal
 
 from .google import CalendarEvent
 from .ical import FeedItem
-from .notes import RIDES_HEADER, RideNotes
+from .notes import RIDES_HEADER, RideNotes, later_text, offset_text
 from .planner import UNASSIGNED
 
 FEED_MARK: Final = "mydashlight_feed"
@@ -94,6 +94,13 @@ class OutsideFeed:
     """False hides it from the board. Events added from it stay as they are."""
     auto: bool = False
     """Add its events to the family calendar by itself, without a tap. Needs ``people``."""
+    arrive_early: int = 0
+    """For a calendar that lists the real start (the game): how many minutes early to be there.
+    Its events show it, and added ones get an Arrive line, which can still be changed."""
+    built_in: int = 0
+    """For a calendar whose times are already when to be there (a coach who puts a 10:30 game in
+    as 10:15): how many minutes after its start the activity itself starts. Its events show the
+    game at that time, and added ones get an Actual start line."""
 
     def keeps(self, title: str) -> bool:
         if not self.match:
@@ -111,6 +118,8 @@ class OutsideFeed:
             "match": list(self.match),
             "show": self.show,
             "auto": self.auto,
+            "arrive_early": self.arrive_early,
+            "built_in": self.built_in,
         }
 
 
@@ -140,9 +149,24 @@ def feeds_from(value: object, known_people: Iterable[str]) -> tuple[OutsideFeed,
                 match=tuple(m for m in (" ".join(str(x).split()) for x in match) if m),
                 show=bool(raw.get("show", True)),
                 auto=bool(raw.get("auto", False)) and any(p in known for p in people),
+                arrive_early=_lead(raw.get("arrive_early")),
+                built_in=_lead(raw.get("built_in")),
             )
         )
     return tuple(out)
+
+
+MAX_LEAD: Final = 180
+"""The most minutes an outside calendar's Arrive early or Times already include can be."""
+
+
+def _lead(value: object) -> int:
+    """A saved number of minutes, 0 when it's missing or makes no sense."""
+    try:
+        n = int(value)  # type: ignore[call-overload]
+    except (TypeError, ValueError):
+        return 0
+    return n if 0 < n <= MAX_LEAD else 0
 
 
 def item_from_google(event: CalendarEvent) -> FeedItem:
@@ -352,10 +376,23 @@ def held_back(steps: Sequence[SyncStep], cap: int = AUTO_CAP) -> list[SyncStep]:
     return out
 
 
-def untouched(copy: Copy, rides: RideNotes) -> bool:
-    """An added event nobody changed: no rides or other ride settings, and where it was copied to."""
+def untouched(copy: Copy, rides: RideNotes, feed: OutsideFeed | None = None, start: int | None = None) -> bool:
+    """An added event nobody changed: no rides or other ride settings, and where it was copied to.
+
+    An Arrive or Actual start line that's still what ``feed``'s settings wrote doesn't count as
+    a change. ``start`` is the event's start, in minutes after midnight, to read them against.
+    """
+    early = feed.arrive_early if feed is not None else 0
+    later = feed.built_in if feed is not None else 0
+    as_copied = (
+        start is not None
+        and (rides.arrive_by in (None, start - early))
+        and (rides.actual_start in (None, start + later))
+    )
     return (
-        not copy.offer
+        (as_copied or (rides.arrive_by is None and rides.actual_start is None))
+        and rides.actual_end is None
+        and not copy.offer
         and event_when(copy.event) == copy.synced
         and rides.drop == UNASSIGNED
         and rides.pick == UNASSIGNED
@@ -364,7 +401,6 @@ def untouched(copy: Copy, rides: RideNotes) -> bool:
         and not rides.drop_riders
         and not rides.pick_riders
         and rides.attending
-        and rides.arrive_by is None
         and rides.leave_by is None
         and rides.travel is None
         and rides.takes is None
@@ -423,10 +459,21 @@ def _within(moment: datetime | date, window: tuple[datetime, datetime], tz: tzin
 # Adding
 
 
-def copy_notes(item: FeedItem, feed: OutsideFeed) -> str:
-    """An added event's notes: the feed's own notes, then a Rides block saying where it's from."""
+def copy_notes(item: FeedItem, feed: OutsideFeed, arrive_early: int | None = None, built_in: int | None = None) -> str:
+    """An added event's notes: the feed's own notes, then a Rides block saying where it's from,
+    with how early to be there and when the activity itself starts, as the feed's settings say
+    (or ``arrive_early`` and ``built_in``, picked when it was added). They're ordinary lines,
+    so they can be changed like any others."""
+    early = feed.arrive_early if arrive_early is None else arrive_early
+    later = feed.built_in if built_in is None else built_in
+    lines = [RIDES_HEADER, f"{FROM_LABEL}: {feed.name}"]
+    if not item.all_day:
+        if early > 0:
+            lines.append(f"Arrive: {offset_text(-early)}")
+        if later > 0:
+            lines.append(f"Actual start: {later_text(later)}")
     body = item.notes.strip()
-    block = f"{RIDES_HEADER}\n{FROM_LABEL}: {feed.name}"
+    block = "\n".join(lines)
     return f"{body}\n\n{block}" if body else block
 
 
@@ -570,6 +617,10 @@ def _item_dict(
         "notes": _short(item.notes),
         "people": list(feed.people),
         "alike": alike_count,
+        # How early to be there and how much later the activity itself starts, from the feed's
+        # settings: the board shows them, and they're what adding it writes unless changed.
+        "arrive_early": 0 if item.all_day else feed.arrive_early,
+        "built_in": 0 if item.all_day else feed.built_in,
     }
 
 

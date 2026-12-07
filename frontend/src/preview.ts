@@ -38,7 +38,7 @@ function withOutside(plan: Plan): Plan {
   });
   const days: Record<string, OutsideItem[]> = Object.fromEntries(plan.days.map((d) => [d.date, []]));
   days[day(1)]!.push(
-    item(1, { feed: "rec", key: "climb-1", title: "Youth Climbing (Red)", start: 960, end: 1010, place: "Westside Rec Center", people: [b], alike: 6 }),
+    item(1, { feed: "rec", key: "climb-1", title: "Youth Climbing (Red)", start: 960, end: 1010, place: "Westside Rec Center", people: [b], alike: 6, arrive_early: 15 }),
   );
   days[day(4)]!.push(
     item(4, { feed: "school", key: "pj-day", title: "Pajama Day", all_day: true, people: [b, c], notes: "Wear your comfiest PJs to school!" }),

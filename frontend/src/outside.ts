@@ -39,6 +39,10 @@ export function outsideCards(
 
 function cardEvent(o: OutsideItem, id: string, kid: string, name: string): PlanEvent {
   const line: CardLine = { text: name, tone: "muted" };
+  // The outside calendar's own Arrive early and Times already include show before it's added,
+  // the same way they will once it's on the family calendar.
+  const early = o.arrive_early ?? 0;
+  const later = Math.min(o.built_in ?? 0, o.end - o.start);
   return {
     id,
     kid,
@@ -52,7 +56,8 @@ function cardEvent(o: OutsideItem, id: string, kid: string, name: string): PlanE
     drop: "none",
     pick: "none",
     stay: false,
-    arrive_by: null,
+    arrive_by: early > 0 ? o.start - early : null,
+    actual_start: later > 0 ? o.start + later : null,
     along: [],
     sides: [],
     calendar_id: "",

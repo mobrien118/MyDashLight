@@ -171,6 +171,8 @@ def _event(e: RideEvent, day: DayInput, labels: Labels, board: DayBoard) -> dict
         "stay": stay,
         "arrive_by": e.arrive_by,
         "leave_by": e.leave_by,
+        "actual_start": e.actual_start,
+        "actual_end": e.actual_end,
         "along": [*along, *e.parents],
         "pick_along": [*e.pick_along, *e.pick_parents],
         "own": e.own,

@@ -54,7 +54,9 @@ The **Needs attention** list shows chores that are overdue or due today, then ri
 waiting, a parent still at work, a kid double-booked) with the suggested fixes, plus heads-ups
 for today and tomorrow. Problems later in the week show in red on their day's heading ("1 to sort
 out") and as a red count on that day at the board's edge. Tap any activity, car or trip to change who drives each way, whether the driver
-stays, who's taken along, and the arrive-by time. A repeating activity asks whether to change just
+stays, who's taken along, and the arrive-by time. **Really starts later** is for a game put in
+as the time to be there: set when the game itself starts, and the board shows it then, with
+"Arrive by" in front. A repeating activity asks whether to change just
 that day or every time. If a kid is skipping one, tap **Not attending**: it stays on the board,
 crossed out, with no rides planned, and it no longer counts as a clash. When a kid is
 double-booked, each event's name in the Needs attention card opens that event, so the one being
