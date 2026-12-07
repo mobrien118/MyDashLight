@@ -35,6 +35,12 @@ export function offsetText(m: number): string {
   return `${duration(Math.abs(m))} ${m < 0 ? "early" : "late"}`;
 }
 
+/** How much later or earlier the activity itself starts or ends than the calendar says: "15 min later", "on time". */
+export function laterText(m: number): string {
+  if (!m) return "on time";
+  return `${duration(Math.abs(m))} ${m < 0 ? "earlier" : "later"}`;
+}
+
 /** "HH:MM:SS", as Home Assistant's time fields take it. */
 export function timeField(m: number): string {
   const h = Math.floor(m / 60) % 24;

@@ -377,11 +377,35 @@ export function whoName(plan: Plan, value: string): string {
 
 /** Whose event it is: the kid's name, or the parent's on their own event. */
 /** When an event is on this day. Busy time over more than a day says only this day's part. */
-/** " · leave 1:15" when the kid leaves before the end, or nothing. */
+/**
+ * When the activity itself runs, and when the kid has to be there and is picked up when that's
+ * not the same. The calendar's times, moved by the event's Actual start and end lines: a game at
+ * 10:30 put in as 10:15 to be there in time runs from 10:30, with "be there" at 10:15
+ * (0.32 and later). So a padded game and one with Arrive early look the same.
+ */
+export function activityTimes(e: PlanEvent): {
+  start: number;
+  end: number;
+  there: number | null;
+  leave: number | null;
+} {
+  const start = Math.min(e.actual_start ?? e.start, e.end);
+  const end = Math.max(start, e.actual_end ?? e.end);
+  const there = e.arrive_by ?? e.start;
+  const leave = e.leave_by ?? e.end;
+  return { start, end, there: there !== start ? there : null, leave: leave !== end && leave > start ? leave : null };
+}
+
+/** " · arrive 10:15" when the kid has to be there at another time than the start, or nothing. */
+export function arriveText(e: PlanEvent): string {
+  const there = activityTimes(e).there;
+  return there != null ? ` · arrive ${clock(there)}` : "";
+}
+
+/** " · leave 1:15" when the kid leaves at another time than the end, or nothing. */
 export function leaveText(e: PlanEvent): string {
-  return e.leave_by != null && e.leave_by > e.start && e.leave_by !== e.end
-    ? ` · leave ${clock(e.leave_by)}`
-    : "";
+  const leave = activityTimes(e).leave;
+  return leave != null ? ` · leave ${clock(leave)}` : "";
 }
 
 export function spanText(e: PlanEvent): string {
@@ -390,7 +414,8 @@ export function spanText(e: PlanEvent): string {
     if (e.start <= 0) return `Until ${clock(e.end)}`;
     if (e.end >= 1440) return `From ${clock(e.start)}`;
   }
-  return `${clock(e.start)}–${clock(e.end)}`;
+  const t = activityTimes(e);
+  return `${clock(t.start)}–${clock(t.end)}`;
 }
 
 export function ownerName(plan: Plan, e: PlanEvent): string {
@@ -1193,9 +1218,7 @@ export function layout(
       const time =
         (e.takes != null
           ? `${e.takes} min, any time ${clock(e.start)}–${clock(e.end)}`
-          : spanText(e) +
-            (e.arrive_by != null ? ` · arrive ${clock(e.arrive_by)}` : "") +
-            leaveText(e)) + (going.length ? ` · with ${andList(going)}` : "");
+          : spanText(e) + arriveText(e) + leaveText(e)) + (going.length ? ` · with ${andList(going)}` : "");
       const copy = copyOf(plan, e);
       return {
         who,
@@ -1424,33 +1447,35 @@ export function layout(
           if (it.type === "act") {
             const e = events.get(it.event ?? "");
             if (!e) continue;
-            const h = Math.max(30, Y(p.en) - y0);
-            const card = cardFor(e, ix, y0, iw, h, it.clash, false, kid);
+            // The card is the activity itself; time before it to be there is the strip in front.
+            const t = activityTimes(e);
+            const cs = e.takes != null ? p.s : Math.min(Math.max(p.s, t.start), p.en);
+            const ce = e.takes != null ? p.en : Math.max(cs, Math.min(p.en, t.end));
+            const cy = Y(cs);
+            const h = Math.max(30, Y(ce) - cy);
+            const card = cardFor(e, ix, cy, iw, h, it.clash, false, kid);
             card.layer = MAIN_LAYER;
             card.cut = cut(p.s);
             board.cards.push(card);
-            if (
-              e.arrive_by != null &&
-              e.start - e.arrive_by >= 5 &&
-              !card.cut
-            ) {
-              const py = Y(e.arrive_by);
+            const there = t.there ?? cs;
+            if (cs - there >= 5 && !card.cut) {
+              const py = Y(there);
               const prep: PrepBox = {
                 key: `${day.date}|prep|${e.id}`,
                 x: ix,
                 y: py,
                 w: iw,
-                h: y0 - py + LINK_TUCK,
+                h: cy - py + LINK_TUCK,
                 color,
-                label: `Arrive by ${clock(e.arrive_by)}`,
+                label: `Arrive by ${clock(there)}`,
                 layer: MAIN_LAYER - 1,
               };
               board.preps.push(prep);
               pieces.push({
-                s: e.arrive_by,
+                s: there,
                 en: p.en,
                 top: py,
-                bottom: y0 + h,
+                bottom: cy + h,
                 x: ix,
                 w: iw,
                 prep,
@@ -1460,8 +1485,8 @@ export function layout(
               pieces.push({
                 s: p.s,
                 en: p.en,
-                top: y0,
-                bottom: y0 + h,
+                top: cy,
+                bottom: cy + h,
                 x: ix,
                 w: iw,
                 card,
@@ -1472,7 +1497,7 @@ export function layout(
               board.marks.push({
                 key: `${day.date}|late|${e.id}`,
                 x: ix + iw - 4,
-                y: y0 + 4,
+                y: cy + 4,
                 text: late,
                 right: true,
               });
@@ -1481,7 +1506,7 @@ export function layout(
               board.marks.push({
                 key: `${day.date}|wait|${e.id}`,
                 x: ix + 4,
-                y: y0 + h + 2,
+                y: cy + h + 2,
                 text: waits,
                 right: false,
               });

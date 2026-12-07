@@ -138,6 +138,50 @@ set_leave_by:
             - this
             - series
 
+set_actual_start:
+  fields:
+    event:
+      required: true
+      example: abc123def456
+      selector:
+        text:
+    time:
+      required: false
+      example: "10:30"
+      selector:
+        time:
+    scope:
+      required: false
+      default: this
+      selector:
+        select:
+          translation_key: scope
+          options:
+            - this
+            - series
+
+set_actual_end:
+  fields:
+    event:
+      required: true
+      example: abc123def456
+      selector:
+        text:
+    time:
+      required: false
+      example: "11:30"
+      selector:
+        time:
+    scope:
+      required: false
+      default: this
+      selector:
+        select:
+          translation_key: scope
+          options:
+            - this
+            - series
+
 set_take_along:
   fields:
     event:
@@ -446,6 +490,22 @@ add_outside:
       default: false
       selector:
         boolean:
+    arrive_early:
+      required: false
+      example: 20
+      selector:
+        number:
+          min: 0
+          max: 180
+          unit_of_measurement: min
+    built_in:
+      required: false
+      example: 0
+      selector:
+        number:
+          min: 0
+          max: 180
+          unit_of_measurement: min
 remove_outside:
   fields:
     feed:

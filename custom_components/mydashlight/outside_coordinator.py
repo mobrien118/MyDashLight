@@ -84,6 +84,14 @@ async def async_fetch_feed(session: ClientSession, url: str, start: datetime, en
     return read_calendar(text, start, end, tz)[:MAX_ITEMS]
 
 
+def _clock(moment: datetime | date) -> int | None:
+    """A timed event's start or end in minutes after midnight, in Home Assistant's time zone."""
+    if not isinstance(moment, datetime):
+        return None
+    local = moment.astimezone(dt_util.get_default_time_zone())
+    return local.hour * 60 + local.minute
+
+
 def _local(moment: datetime | date) -> datetime | date:
     """A time in Home Assistant's time zone, the way the family's own events are written."""
     if isinstance(moment, datetime):
@@ -207,7 +215,10 @@ class OutsideCoordinator(DataUpdateCoordinator[OutsideData]):
         return gone | self._deleted.get(feed.id, set()) | self._skipped.get(feed.id, set())
 
     def _untouched(self, copy: Copy) -> bool:
-        return untouched(copy, parse_notes(copy.event.description, self.settings.directory))
+        feed = next((f for f in self.settings.outside if f.id == copy.feed), None)
+        start, end = _clock(copy.event.start), _clock(copy.event.end)
+        rides = parse_notes(copy.event.description, self.settings.directory, start, end)
+        return untouched(copy, rides, feed, start)
 
     async def _read(self, feed: OutsideFeed, start: datetime, end: datetime) -> FeedRead:
         tz = dt_util.get_default_time_zone()
@@ -282,9 +293,21 @@ class OutsideCoordinator(DataUpdateCoordinator[OutsideData]):
 
     # Changes from the board
 
-    async def async_add(self, feed_id: str, key: str, people: list[str], title: str, every: bool) -> int:
+    async def async_add(
+        self,
+        feed_id: str,
+        key: str,
+        people: list[str],
+        title: str,
+        every: bool,
+        *,
+        arrive_early: int | None = None,
+        built_in: int | None = None,
+    ) -> int:
         """Add an outside event to the family calendar, or every one from today with its title.
-        Returns how many were added. Raises :class:`HomeAssistantError` when it can't be found."""
+        ``arrive_early`` and ``built_in`` are minutes, or None for the outside calendar's own
+        settings. Returns how many were added. Raises :class:`HomeAssistantError` when it can't
+        be found."""
         cal = self.settings.events_calendar
         data = self.data
         found = data.item(feed_id, key) if data else None
@@ -297,16 +320,26 @@ class OutsideCoordinator(DataUpdateCoordinator[OutsideData]):
         items = alike(read.items, item, dt_util.now(tz).date(), tz) if every else [item]
         if item not in items:
             items.insert(0, item)
-        n = await self._add_items(feed, [i for i in items if i.key not in added], people, title, item.title)
+        n = await self._add_items(
+            feed, [i for i in items if i.key not in added], people, title, item.title, arrive_early, built_in
+        )
         await self.async_refresh()
         return n
 
     async def _add_items(
-        self, feed: OutsideFeed, items: Sequence[FeedItem], people: list[str], title: str, titled: str = ""
+        self,
+        feed: OutsideFeed,
+        items: Sequence[FeedItem],
+        people: list[str],
+        title: str,
+        titled: str = "",
+        arrive_early: int | None = None,
+        built_in: int | None = None,
     ) -> int:
         """Adds feed events to the family calendar for ``people``. Each is named for who it's for
         and its own title ("Ben Climbing"), except that events titled ``titled`` get ``title``
-        when one is given. Returns how many."""
+        when one is given. Each gets the feed's Arrive early and Times already include, or
+        ``arrive_early`` and ``built_in`` when given. Returns how many."""
         cal = self.settings.events_calendar
         people_text = names_text(people, self.settings.people)
         wanted = " ".join(title.split())
@@ -314,7 +347,7 @@ class OutsideCoordinator(DataUpdateCoordinator[OutsideData]):
         async with self.write_lock:
             for it in items:
                 name = wanted if wanted and it.title == titled else f"{people_text} {it.title}".strip()
-                notes = copy_notes(it, feed)
+                notes = copy_notes(it, feed, arrive_early, built_in)
                 # Say who it's for in the notes when the title doesn't.
                 if people and set(read_title(name, self.settings.people).people) != set(people):
                     notes = write_notes(notes, self.settings.directory, people=people_text)

@@ -18,6 +18,8 @@ import voluptuous as vol
 from .const import (
     ATTR_ADD,
     ATTR_ALIKE,
+    ATTR_ARRIVE_EARLY,
+    ATTR_BUILT_IN,
     ATTR_CHOICE,
     ATTR_EVENT,
     ATTR_FEED,
@@ -31,6 +33,7 @@ from .const import (
     SERVICE_SETTLE_OUTSIDE,
 )
 from .google import GoogleAuthError, GoogleConflict, GoogleError
+from .outside import MAX_LEAD
 
 if TYPE_CHECKING:
     from . import MyDashLightConfigEntry
@@ -42,6 +45,9 @@ ADD_OUTSIDE_SCHEMA = vol.Schema(
         vol.Optional(ATTR_PEOPLE, default=[]): vol.All(cv.ensure_list, [cv.string]),
         vol.Optional(ATTR_TITLE, default=""): vol.All(vol.Any(None, cv.string), lambda v: v or ""),
         vol.Optional(ATTR_ALIKE, default=False): cv.boolean,
+        # Left out, the outside calendar's own settings count.
+        vol.Optional(ATTR_ARRIVE_EARLY): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_LEAD)),
+        vol.Optional(ATTR_BUILT_IN): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_LEAD)),
     }
 )
 REMOVE_OUTSIDE_SCHEMA = vol.Schema({vol.Required(ATTR_FEED): cv.string})
@@ -94,7 +100,13 @@ async def _async_add(call: ServiceCall) -> ServiceResponse:
     people = _known_people(entry, list(call.data[ATTR_PEOPLE]))
     try:
         added = await entry.runtime_data.outside.async_add(
-            call.data[ATTR_FEED], call.data[ATTR_ITEM], people, call.data[ATTR_TITLE], call.data[ATTR_ALIKE]
+            call.data[ATTR_FEED],
+            call.data[ATTR_ITEM],
+            people,
+            call.data[ATTR_TITLE],
+            call.data[ATTR_ALIKE],
+            arrive_early=call.data.get(ATTR_ARRIVE_EARLY),
+            built_in=call.data.get(ATTR_BUILT_IN),
         )
     except GoogleAuthError as err:
         entry.async_start_reauth(call.hass)

@@ -42,6 +42,8 @@ from .const import (
     SCOPE_THIS,
     SERVICE_APPLY_SUGGESTION,
     SERVICE_GET_PLAN,
+    SERVICE_SET_ACTUAL_END,
+    SERVICE_SET_ACTUAL_START,
     SERVICE_SET_ARRIVE_BY,
     SERVICE_SET_ATTENDING,
     SERVICE_SET_LEAVE_BY,
@@ -118,6 +120,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
         (SERVICE_SET_ATTENDING, _async_set_attending, SET_ATTENDING_SCHEMA),
         (SERVICE_SET_ARRIVE_BY, _async_set_arrive_by, SET_ARRIVE_BY_SCHEMA),
         (SERVICE_SET_LEAVE_BY, _async_set_leave_by, SET_ARRIVE_BY_SCHEMA),
+        (SERVICE_SET_ACTUAL_START, _async_set_actual_start, SET_ARRIVE_BY_SCHEMA),
+        (SERVICE_SET_ACTUAL_END, _async_set_actual_end, SET_ARRIVE_BY_SCHEMA),
         (SERVICE_SET_TAKE_ALONG, _async_set_take_along, SET_TAKE_ALONG_SCHEMA),
         (SERVICE_SET_TAKES, _async_set_takes, SET_TAKES_SCHEMA),
         (SERVICE_APPLY_SUGGESTION, _async_apply_suggestion, APPLY_SUGGESTION_SCHEMA),
@@ -179,6 +183,16 @@ async def _async_set_arrive_by(call: ServiceCall) -> None:
 async def _async_set_leave_by(call: ServiceCall) -> None:
     when: time | None = call.data.get(ATTR_TIME)
     await _async_change_event(call, RideChange(leave_by=None if when is None else when.hour * 60 + when.minute))
+
+
+async def _async_set_actual_start(call: ServiceCall) -> None:
+    when: time | None = call.data.get(ATTR_TIME)
+    await _async_change_event(call, RideChange(actual_start=None if when is None else when.hour * 60 + when.minute))
+
+
+async def _async_set_actual_end(call: ServiceCall) -> None:
+    when: time | None = call.data.get(ATTR_TIME)
+    await _async_change_event(call, RideChange(actual_end=None if when is None else when.hour * 60 + when.minute))
 
 
 async def _async_set_take_along(call: ServiceCall) -> None:

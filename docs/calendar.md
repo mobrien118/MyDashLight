@@ -127,6 +127,7 @@ Drop-off: Sam, Ben
 Pick-up: the Parkers
 Arrive: 15 min early
 Leave: 10 min late
+Actual start: 15 min later
 Travel: 25 min
 ```
 
@@ -138,6 +139,7 @@ Travel: 25 min
 | Take along | Kids' names, and on a parent's own event the other parent | Nobody else rides along. On a parent's own event, everyone named goes there and back with that parent. On a kid's event, an older line still counts as riders on the drop-off |
 | Arrive | How early or late the kid gets there against the start: `15 min early`, `10 min late`, `1 hr early`. `-15` and `+10` work too, and so does a clock time (`Arrive by: 5:15 PM`, as MyDashLight wrote it before 0.25) | They get there at the start. Either way, the driver aims to get there a margin early for traffic. It grows smoothly with the drive from home, 3 + 14 × ln(1 + drive ÷ 50) minutes: 3 with no drive, 5 for 10 minutes, 10 for 35, 14 for an hour, 20 for two. Pick-ups get the same margin, so the kid isn't left waiting |
 | Leave | How early or late the kid is picked up against the end, the same way: `30 min early` to leave a party for a game, `15 min late` when they stay on. A clock time works too (`Leave by: 1:15 PM`) | They're picked up at the end. With it, the pick-up is at that time, and a driver who stays leaves then. When one kid's events overlap, the warning offers leaving the first one early as a one-tap fix, in time to drive straight to the next |
+| Actual start, Actual end | When the activity itself starts or ends against the event's start or end, for when the calendar's times are really when to be there: a game at 10:30 put in as 10:15 is `Actual start: 15 min later`. `+15`, `10 min earlier` and a clock time work too | It starts and ends at the event's times. Either way, rides go by the event's own times (and Arrive and Leave): this only moves where the board draws the game, with "Arrive by" in front of it |
 | Travel | Minutes, such as 25 min | Use the computed drive time |
 | Attending | no, when the kid isn't going this time | They're going |
 | Takes | Minutes, such as 10 min, on a parent's own event | A set time. With it, the event is an errand: that long, any time between its start and end |
@@ -154,8 +156,8 @@ raises no problems or reminders, and never clashes with anything. Besides `Atten
 habit of starting the title with a capital `NO` (`NO Soccer`, `NO - Soccer`, `NO: Soccer`) counts
 too, and the board shows the title without it.
 
-Arrive and Leave are written against the event's own times, so they still hold when an event
-moves, and the same line suits every week of a repeating event. `Arrive adjust` and `Pick-up
+Arrive, Leave, Actual start and Actual end are written against the event's own times, so they
+still hold when an event moves, and the same line suits every week of a repeating event. `Arrive adjust` and `Pick-up
 adjust` read the same as `Arrive` and `Leave`. An older `Arrive by` or `Leave by` clock time keeps
 working as it is, and the editor writes it the new way the next time that time changes.
 

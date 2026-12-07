@@ -540,6 +540,22 @@ def test_arrive_and_leave_go_early_or_late() -> None:
     assert write_notes(text, DIRECTORY, arrive_by=960, leave_by=1020, **at) == ""
 
 
+def test_actual_start_and_end() -> None:
+    # Marty, 2026-12-07: a game at 4:15 put in as 4:00, the time to be there. Its own lines,
+    # against the event's start and end so they carry when it moves, and apart from Arrive.
+    at = {"event_start": 960, "event_end": 1020}
+    notes = parse("--- Rides ---\nArrive: 10 min early\nActual start: 15 min later\nActual end: 5 min earlier", **at)
+    assert (notes.arrive_by, notes.actual_start, notes.actual_end, notes.problems) == (950, 975, 1015, ())
+    assert parse("--- Rides ---\nActual start: +20", **at).actual_start == 980
+    assert parse("--- Rides ---\nActual start: soon", **at).problems
+    text = write_notes("Field 3", DIRECTORY, actual_start=975, **at)
+    assert text == "Field 3\n\n--- Rides ---\nActual start: 15 min later"
+    # Moved an hour later, it still reads 15 minutes after the start.
+    assert parse(text, event_start=1020, event_end=1080).actual_start == 1035
+    assert write_notes(text, DIRECTORY, actual_start=960, **at) == "Field 3"
+    assert write_notes("", DIRECTORY, actual_end=1010, **at) == "--- Rides ---\nActual end: 10 min earlier"
+
+
 def test_old_clock_times_still_work_and_switch_when_changed() -> None:
     at = {"event_start": 960, "event_end": 1020}
     old = "--- Rides ---\nDrop-off: Sam\nArrive by: 3:45 PM\nLeave by: 4:30"

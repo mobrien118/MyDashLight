@@ -115,3 +115,17 @@ test("an outside calendar waiting to add a lot at once asks first", () => {
     ["outside|add|rec", "outside|notnow|rec"],
   );
 });
+
+test("an outside calendar's Arrive early and Times already include show before it's added", () => {
+  const plan = withOutside([item({ key: "game|", title: "Game", people: [BEN], start: 600, end: 660, arrive_early: 20, built_in: 0 })]);
+  const day = plan.days[1]!;
+  const [early] = outsideCards(plan, day, [AVA, BEN]).events;
+  assert.equal(early!.arrive_by, 580);
+  assert.equal(early!.actual_start, null);
+  const padded = withOutside([item({ key: "cheer|", title: "Cheer", people: [BEN], start: 600, end: 660, built_in: 15 })]);
+  const [cheer] = outsideCards(padded, padded.days[1]!, [AVA, BEN]).events;
+  assert.equal(cheer!.arrive_by, null);
+  assert.equal(cheer!.actual_start, 615);
+  const b = layout(padded, "timeline", 1160, { date: FIRST, minutes: 0 });
+  assert.ok(b.preps.some((p) => p.label === "Arrive by 10:00"));
+});

@@ -75,6 +75,11 @@ class RideEvent:
 
     leave_by: int | None = None
     """When the kid is picked up instead of at the end: earlier (they have to leave) or later."""
+    actual_start: int | None = None
+    """When the activity itself starts, when the calendar's start is really the time to be there.
+    Only for the board: the planner goes by ``start`` and ``arrive_by``."""
+    actual_end: int | None = None
+    """When the activity itself ends, when that isn't the calendar's end. Only for the board."""
 
     @property
     def out(self) -> int:

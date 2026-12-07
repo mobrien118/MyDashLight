@@ -166,6 +166,8 @@
           "calendar_id": "Or one of your Google calendars",
           "people": "Who it's for",
           "match": "Only events with (optional)",
+          "arrive_early": "Arrive early",
+          "built_in": "Its times already include",
           "show": "Show on the board",
           "auto": "Add automatically",
           "delete": "Remove this outside calendar"
@@ -176,6 +178,8 @@
           "calendar_id": "Leave empty when you paste a link instead.",
           "people": "Its events go in these columns. Pick nobody for everyone: they go in the row across the top of each day.",
           "match": "For a big calendar, such as a whole club's: only events whose titles contain one of these show. Leave empty to show everything.",
+          "arrive_early": "For a calendar that lists the real start, such as a game at 10:30: how early to be there. Its events show it, and ones added to your calendar start with it, where it can still be changed. To give practices and games different times, add the calendar twice, each with its own Only events with.",
+          "built_in": "For a calendar whose times are already when to be there, such as a coach who puts a 10:30 game in as 10:15: how much later the game itself starts. The board shows the game at its real time, with the time to be there in front of it.",
           "show": "Off hides every event from it at once. Events already added to your calendar stay.",
           "auto": "Adds its events to your calendar by itself, two weeks ahead, for who it's for. If it ever has more than 10 to add, move or remove at once, it waits and asks on the board first.",
           "delete": "Stops showing it. Events already added to your calendar stay there as ordinary events."
@@ -373,6 +377,42 @@
         "time": {
           "name": "Time",
           "description": "When to leave. Empty clears it."
+        },
+        "scope": {
+          "name": "Repeating events",
+          "description": "For a repeating event: change just this one, or every one."
+        }
+      }
+    },
+    "set_actual_start": {
+      "name": "Set actual start",
+      "description": "Sets when the activity itself starts (the game), when the calendar's start is really the time to be there. It's written in the notes as minutes later or earlier, so it carries when the event moves. It only changes what the board shows: rides still go by the calendar's times. Leave the time empty to go back to the start.",
+      "fields": {
+        "event": {
+          "name": "Event",
+          "description": "The event's id in the plan (an event's \"id\" in Get ride plan)."
+        },
+        "time": {
+          "name": "Time",
+          "description": "When it really starts. Empty clears it."
+        },
+        "scope": {
+          "name": "Repeating events",
+          "description": "For a repeating event: change just this one, or every one."
+        }
+      }
+    },
+    "set_actual_end": {
+      "name": "Set actual end",
+      "description": "Sets when the activity itself ends, when that isn't the calendar's end. It's written in the notes as minutes later or earlier. It only changes what the board shows. Leave the time empty to go back to the end.",
+      "fields": {
+        "event": {
+          "name": "Event",
+          "description": "The event's id in the plan (an event's \"id\" in Get ride plan)."
+        },
+        "time": {
+          "name": "Time",
+          "description": "When it really ends. Empty clears it."
         },
         "scope": {
           "name": "Repeating events",
@@ -637,6 +677,14 @@
         "alike": {
           "name": "All like it",
           "description": "Also add every later event on the outside calendar with the same title."
+        },
+        "arrive_early": {
+          "name": "Arrive early",
+          "description": "How many minutes early to be there, written as its Arrive line. Leave it out to use the outside calendar's setting."
+        },
+        "built_in": {
+          "name": "Its times already include",
+          "description": "How many minutes after its start the activity itself starts, written as its Actual start line. Leave it out to use the outside calendar's setting."
         }
       }
     },

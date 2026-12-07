@@ -12,6 +12,7 @@ The ride lines live in a block at the end of the event's description, after a he
     Take along: Ben
     Arrive: 15 min early
     Leave: 10 min late
+    Actual start: 15 min later
     Travel: 25 min
 
 Reading:
@@ -32,6 +33,12 @@ Reading:
   event moves. A clock time also works (``Arrive by: 3:50``, ``Leave by: 1:15 PM``), as
   MyDashLight wrote them before 0.25: those lines are read as they are and written the new way
   the next time that setting changes.
+* ``Actual start`` and ``Actual end`` say when the activity itself starts and ends, when the
+  calendar's times are really when to be there: a game at 10:30 put in as 10:15, because the
+  team wants the kids there 15 minutes early, reads ``Actual start: 15 min later``. They're
+  against the event's own start and end too, so they carry when it moves. They only change
+  what the board shows: rides still go by the calendar's times, Arrive and Leave. A team
+  calendar's own setting can fill them in (see :mod:`.outside`).
 * Google stores the description as HTML once someone edits it on the web. Line breaks come
   from ``<br>``, ``<p>``, ``<div>`` and ``<li>``, and other tags are ignored.
 
@@ -60,7 +67,19 @@ from .planner import NOT_NEEDED, UNASSIGNED, fmt12
 RIDES_HEADER: Final = "--- Rides ---"
 
 Field = Literal[
-    "people", "attending", "drop", "pick", "stay", "along", "arrive_by", "leave_by", "travel", "takes", "overnight"
+    "people",
+    "attending",
+    "drop",
+    "pick",
+    "stay",
+    "along",
+    "arrive_by",
+    "leave_by",
+    "actual_start",
+    "actual_end",
+    "travel",
+    "takes",
+    "overnight",
 ]
 FIELDS: Final[tuple[Field, ...]] = (
     "people",
@@ -71,6 +90,8 @@ FIELDS: Final[tuple[Field, ...]] = (
     "along",
     "arrive_by",
     "leave_by",
+    "actual_start",
+    "actual_end",
     "travel",
     "takes",
     "overnight",
@@ -97,6 +118,8 @@ _LABELS: Final[dict[str, Field]] = {
     "leaveby": "leave_by",
     "leaveadjust": "leave_by",
     "pickupadjust": "leave_by",
+    "actualstart": "actual_start",
+    "actualend": "actual_end",
     "travel": "travel",
     "traveltime": "travel",
     "takes": "takes",
@@ -112,6 +135,8 @@ _WRITE_LABELS: Final[dict[Field, str]] = {
     "along": "Take along",
     "arrive_by": "Arrive by",
     "leave_by": "Leave by",
+    "actual_start": "Actual start",
+    "actual_end": "Actual end",
     "travel": "Travel",
     "takes": "Takes",
     "overnight": "Overnight",
@@ -144,7 +169,7 @@ _TRAILING_HTML_GAP: Final = re.compile(
 _CLOCK_RE: Final = re.compile(r"^(\d{1,2})(?::(\d{2}))?\s*(?:([ap])\.?\s*m?\.?)?$", re.IGNORECASE)
 _OFFSET_RE: Final = re.compile(
     r"^(?:(?P<sign>[-+])\s*(?P<signed>.+?)"
-    r"|(?P<amount>.+?)\s+(?P<way>early|before|late|after)(?: the (?:start|end))?)$",
+    r"|(?P<amount>.+?)\s+(?P<way>early|earlier|before|late|later|after)(?: the (?:start|end))?)$",
     re.IGNORECASE,
 )
 _ON_TIME: Final = frozenset({"on time", "0", "0 min", "none"})
@@ -236,6 +261,11 @@ class RideNotes:
     leave_by: int | None = None
     """When the kid is picked up instead of at the end, in minutes after midnight: before the end,
     or after it."""
+    actual_start: int | None = None
+    """When the activity itself starts (the game), in minutes after midnight, when the calendar's
+    start is really the time to be there. Only for showing: rides go by the calendar's times."""
+    actual_end: int | None = None
+    """When the activity itself ends, in minutes after midnight, when the calendar's end isn't it."""
     travel: int | None = None
     """A manual drive time in minutes, overriding the computed one."""
     takes: int | None = None
@@ -363,6 +393,8 @@ def write_notes(
     along: Iterable[str] | Keep = KEEP,
     arrive_by: int | Keep | None = KEEP,
     leave_by: int | Keep | None = KEEP,
+    actual_start: int | Keep | None = KEEP,
+    actual_end: int | Keep | None = KEEP,
     travel: int | Keep | None = KEEP,
     attending: bool | Keep = KEEP,
     takes: int | Keep | None = KEEP,
@@ -402,6 +434,8 @@ def write_notes(
         "along": along,
         "arrive_by": arrive_by,
         "leave_by": leave_by,
+        "actual_start": actual_start,
+        "actual_end": actual_end,
         "travel": travel,
         "takes": takes,
         "overnight": overnight,
@@ -509,7 +543,7 @@ def parse_offset(value: str) -> int | None:
         n = parse_duration(m.group("signed"))
         return None if n is None else (-n if m.group("sign") == "-" else n)
     n = parse_duration(m.group("amount"))
-    return None if n is None else (-n if m.group("way") in ("early", "before") else n)
+    return None if n is None else (-n if m.group("way") in ("early", "earlier", "before") else n)
 
 
 def offset_text(minutes: int) -> str:
@@ -519,6 +553,14 @@ def offset_text(minutes: int) -> str:
     h, m = divmod(abs(minutes), 60)
     amount = " ".join([*([f"{h} hr"] if h else []), *([f"{m} min"] if m else [])])
     return f"{amount} {'early' if minutes < 0 else 'late'}"
+
+
+def later_text(minutes: int) -> str:
+    """How much later or earlier the activity itself starts or ends than the calendar says,
+    such as ``15 min later`` or ``10 min earlier``."""
+    if not minutes:
+        return "on time"
+    return offset_text(minutes).replace(" early", " earlier").replace(" late", " later")
 
 
 def parse_duration(value: str) -> int | None:
@@ -585,6 +627,8 @@ def _read(doc: _Doc, directory: DriverDirectory, event_start: int | None, event_
     along: list[str] = []
     arrive_by: int | None = None
     leave_by: int | None = None
+    actual_start: int | None = None
+    actual_end: int | None = None
     travel: int | None = None
     takes: int | None = None
     people: str | None = None
@@ -642,6 +686,12 @@ def _read(doc: _Doc, directory: DriverDirectory, event_start: int | None, event_
         elif fld == "leave_by":
             if raw and (leave_by := _when(raw, event_end, parse_leave_clock(raw, event_start))) is None:
                 problems.append(f"Leave: “{raw}” isn’t a time, or minutes early or late")
+        elif fld == "actual_start":
+            if raw and (actual_start := _when(raw, event_start, parse_clock(raw, event_start))) is None:
+                problems.append(f"{label}: “{raw}” isn’t a time, or minutes later or earlier")
+        elif fld == "actual_end":
+            if raw and (actual_end := _when(raw, event_end, parse_leave_clock(raw, event_start))) is None:
+                problems.append(f"{label}: “{raw}” isn’t a time, or minutes later or earlier")
         elif fld == "takes":
             if raw and not (takes := parse_duration(raw)):
                 takes = None
@@ -658,6 +708,8 @@ def _read(doc: _Doc, directory: DriverDirectory, event_start: int | None, event_
         along=tuple(along),
         arrive_by=arrive_by,
         leave_by=leave_by,
+        actual_start=actual_start,
+        actual_end=actual_end,
         travel=travel,
         takes=takes,
         people=people,
@@ -739,6 +791,11 @@ def _render(
             return f"{label}: {fmt12(value)}"
         word = "Arrive" if fld == "arrive_by" else "Leave"
         return f"{word}: {offset_text(value - base)}" if value != base else None
+    if fld in ("actual_start", "actual_end"):
+        base = ends[0] if fld == "actual_start" else ends[1]
+        if base is None:
+            return f"{label}: {fmt12(value)}"
+        return f"{label}: {later_text(value - base)}" if value != base else None
     return f"{label}: {value} min"
 
 

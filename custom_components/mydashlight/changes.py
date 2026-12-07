@@ -51,6 +51,11 @@ class RideChange:
     names in the title."""
     overnight: bool | Keep | None = KEEP
     """Whether it's a stay away from home, or None to take the line away so the board guesses."""
+    actual_start: int | Keep | None = KEEP
+    """When the activity itself starts, if not at the calendar's start: minutes after midnight,
+    or None for the start. Only for showing, so it's not a ride change."""
+    actual_end: int | Keep | None = KEEP
+    """When the activity itself ends, if not at the calendar's end."""
 
     @property
     def rides(self) -> bool:
@@ -81,7 +86,10 @@ class RideChange:
 
     @property
     def empty(self) -> bool:
-        return not self.rides and all(isinstance(v, Keep) for v in (self.attending, self.people, self.overnight))
+        return not self.rides and all(
+            isinstance(v, Keep)
+            for v in (self.attending, self.people, self.overnight, self.actual_start, self.actual_end)
+        )
 
     def apply(
         self, description: str, directory: DriverDirectory, event_start: int | None, event_end: int | None = None
@@ -101,6 +109,8 @@ class RideChange:
             takes=self.takes,
             people=self.people,
             overnight=self.overnight,
+            actual_start=self.actual_start,
+            actual_end=self.actual_end,
             event_start=event_start,
             event_end=event_end,
         )
@@ -119,6 +129,8 @@ _LINES: Final = (
     "takes",
     "people",
     "overnight",
+    "actual_start",
+    "actual_end",
 )
 
 
@@ -137,9 +149,9 @@ def _same(name: str, a: _Notes, b: _Notes) -> bool:
     if name == "attending":
         return (a.rides.attending and not a.skipped) == (b.rides.attending and not b.skipped)
     x, y = getattr(a.rides, name), getattr(b.rides, name)
-    if name in ("arrive_by", "leave_by") and x is not None and y is not None and x != y:
+    if name in ("arrive_by", "leave_by", "actual_start", "actual_end") and x is not None and y is not None and x != y:
         # "15 min early" reads as a different clock time on an occurrence moved to another time.
-        ax, bx = (a.start, b.start) if name == "arrive_by" else (a.end, b.end)
+        ax, bx = (a.start, b.start) if name in ("arrive_by", "actual_start") else (a.end, b.end)
         return ax is not None and bx is not None and x - ax == y - bx
     return bool(x == y)
 

@@ -8,7 +8,7 @@ import { cache } from "lit/directives/cache.js";
 import { repeat } from "lit/directives/repeat.js";
 import { BackendError, calendarProblem, DAYS, MAX_DAYS, MORE_DAYS, problemLine, type Backend, type StayDrive } from "./backend.ts";
 import { kidColor } from "./colors.ts";
-import { ago, clock, clockAmPm, dayLabel, dayWithin, duration, nowIn, offsetText, shortDay, shortMonthDay } from "./format.ts";
+import { ago, clock, clockAmPm, dayLabel, dayWithin, duration, laterText, nowIn, offsetText, shortDay, shortMonthDay } from "./format.ts";
 import {
   DAY_HEAD,
   headAt,
@@ -32,6 +32,7 @@ import {
   thisWeek,
   WEEK_DAYS,
   spanText,
+  arriveText,
   tAt,
   tidyPlan,
   useMeasure,
@@ -303,6 +304,10 @@ interface OutsideAdd {
   name: string | null;
   /** Every one from today on with the same title, not just this one. */
   every: boolean;
+  /** Minutes early to be there: its Arrive line. Starts at the outside calendar's setting. */
+  early: number;
+  /** Minutes after its start the activity itself starts: its Actual start line. Starts at the outside calendar's setting. */
+  later: number;
   busy: boolean;
 }
 
@@ -372,6 +377,7 @@ export class MyDashLightBoard extends LitElement {
     scope: { state: true },
     arriveDraft: { state: true },
     leaveDraft: { state: true },
+    startsDraft: { state: true },
     timesOpen: { state: true },
     otherOpen: { state: true },
     stayDraft: { state: true },
@@ -428,8 +434,10 @@ export class MyDashLightBoard extends LitElement {
   declare arriveDraft: number | null | undefined;
   /** A leave-by time being tapped in, not saved yet. Undefined when there's none. */
   declare leaveDraft: number | null | undefined;
-  /** Arrive and Leave steppers opened from their chips, still at "on time". */
-  declare timesOpen: { arrive: boolean; leave: boolean };
+  /** An Actual start time being tapped in, not saved yet. Undefined when there's none. */
+  declare startsDraft: number | null | undefined;
+  /** Arrive, Leave and Actual start steppers opened from their chips, still at "on time". */
+  declare timesOpen: { arrive: boolean; leave: boolean; starts: boolean };
   /** The ride side ("event|drop") whose "Other" driver choices are open. */
   declare otherOpen: string | null;
   /** The event whose "Stays" is picked but has no parent to stay yet. */
@@ -491,6 +499,7 @@ export class MyDashLightBoard extends LitElement {
   private toastUndo: (() => void) | null = null;
   private arriveTimer: ReturnType<typeof setTimeout> | null = null;
   private leaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private startsTimer: ReturnType<typeof setTimeout> | null = null;
   /** A held time-stepper button: the wait before repeating, then the repeat. */
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
   private holdRepeat: ReturnType<typeof setInterval> | null = null;
@@ -554,7 +563,8 @@ export class MyDashLightBoard extends LitElement {
     this.scope = "this";
     this.arriveDraft = undefined;
     this.leaveDraft = undefined;
-    this.timesOpen = { arrive: false, leave: false };
+    this.startsDraft = undefined;
+    this.timesOpen = { arrive: false, leave: false, starts: false };
     this.tick = 0;
     this.page = this.urlPage ?? "rides";
     this.chores = undefined;
@@ -608,7 +618,7 @@ export class MyDashLightBoard extends LitElement {
     this.stopLunch = null;
     this.resize?.disconnect();
     this.resize = null;
-    for (const t of [this.idleTimer, this.toastTimer, this.arriveTimer, this.leaveTimer, this.railTimer, this.moreTimer]) if (t) clearTimeout(t);
+    for (const t of [this.idleTimer, this.toastTimer, this.arriveTimer, this.leaveTimer, this.startsTimer, this.railTimer, this.moreTimer]) if (t) clearTimeout(t);
     this.stopHold();
     if (this.clockTimer) clearInterval(this.clockTimer);
     if (this.shineTimer) clearInterval(this.shineTimer);
@@ -1287,7 +1297,18 @@ export class MyDashLightBoard extends LitElement {
     this.sheet = false;
     const known = new Set([...kidIds(plan), ...driverIds(plan)]);
     // Who it's for comes from the outside calendar's settings: none picked means it's for whoever's tapping to choose.
-    this.outsideAdd = { day, feed, key, people: o.people.filter((p) => known.has(p)), name: null, every: false, busy: false };
+    // So do how early to be there and when the game itself starts, which can be changed here.
+    this.outsideAdd = {
+      day,
+      feed,
+      key,
+      people: o.people.filter((p) => known.has(p)),
+      name: null,
+      every: false,
+      early: o.arrive_early ?? 0,
+      later: o.built_in ?? 0,
+      busy: false,
+    };
   }
 
   private async saveOutsideAdd(): Promise<void> {
@@ -1299,7 +1320,7 @@ export class MyDashLightBoard extends LitElement {
     const name = (a.name ?? outsideName(plan, a.people, o.title)).trim() || o.title;
     this.outsideAdd = { ...a, busy: true };
     try {
-      const n = await b.addOutside(a.feed, a.key, a.people, name, a.every && o.alike > 1);
+      const n = await b.addOutside(a.feed, a.key, a.people, name, a.every && o.alike > 1, a.early, a.later);
       this.outsideAdd = null;
       this.showToast(n > 1 ? `Added ${n} to your calendar. They show on the board in a moment.` : `Added. ${name} is on your calendar now.`);
     } catch (err) {
@@ -1387,6 +1408,7 @@ export class MyDashLightBoard extends LitElement {
           @input=${(ev: Event) => change({ name: (ev.target as HTMLInputElement).value })}
         />
       </div>
+      ${o.all_day ? nothing : this.outsideTimes(o, a, change)}
       ${o.alike > 1
         ? html`<div class="field">
             <span class="field-label">Add</span>
@@ -1410,6 +1432,36 @@ export class MyDashLightBoard extends LitElement {
         </button>
       </div>
     `;
+  }
+
+  /**
+   * How early to be there, and when the game itself starts when the outside calendar's times are
+   * already when to be there. Both start at that calendar's settings and can be changed for this
+   * one; Actual start shows only when the calendar has it, or once it's changed from here.
+   */
+  private outsideTimes(o: OutsideItem, a: OutsideAdd, change: (c: Partial<OutsideAdd>) => void): TemplateResult {
+    const row = (label: string, hint: string, at: number, value: number, key: "early" | "later", max: number): TemplateResult => html`<div
+      class="field arrive"
+    >
+      <span class="arrive-text">
+        <span class="field-label">${label}</span>
+        <span class="field-hint">${hint}</span>
+      </span>
+      <span class="stepper">
+        <button type="button" class="step" aria-label="Five minutes less" ?disabled=${a.busy || value <= 0} @click=${() => change({ [key]: Math.max(0, value - 5) })}>
+          −
+        </button>
+        <span class="arrive-value">${clock(at)}</span>
+        <button type="button" class="step" aria-label="Five minutes more" ?disabled=${a.busy || value + 5 > max} @click=${() => change({ [key]: value + 5 })}>
+          +
+        </button>
+      </span>
+    </div>`;
+    const span = Math.max(0, o.end - o.start);
+    return html`${row("Arrive", a.early ? `${a.early} min early` : "on time", o.start - a.early, a.early, "early", 180)}
+    ${a.later || (o.built_in ?? 0)
+      ? row("Actual start", a.later ? laterText(a.later) : "on time", o.start + a.later, a.later, "later", span)
+      : nothing}`;
   }
 
   /** Saves who it's for. "clear" takes the For line away, back to the names in the title;
@@ -1658,13 +1710,15 @@ export class MyDashLightBoard extends LitElement {
     if (!t) return;
     this.flushArrive();
     this.flushLeave();
+    this.flushStarts();
     this.closeChorePanels();
     this.sel = t;
     this.scope = "this";
     this.removeAllArmed = null;
     this.arriveDraft = undefined;
     this.leaveDraft = undefined;
-    this.timesOpen = { arrive: false, leave: false };
+    this.startsDraft = undefined;
+    this.timesOpen = { arrive: false, leave: false, starts: false };
     if (reveal) this.reveal(t);
   }
 
@@ -1679,10 +1733,12 @@ export class MyDashLightBoard extends LitElement {
   private closeEditor(): void {
     this.flushArrive();
     this.flushLeave();
+    this.flushStarts();
     this.sel = null;
     this.arriveDraft = undefined;
     this.leaveDraft = undefined;
-    this.timesOpen = { arrive: false, leave: false };
+    this.startsDraft = undefined;
+    this.timesOpen = { arrive: false, leave: false, starts: false };
   }
 
   private showToast(text: string, undo: (() => void) | null = null): void {
@@ -1863,6 +1919,45 @@ export class MyDashLightBoard extends LitElement {
     const scope = this.scope;
     void this.save("leave", draft, () => b.setLeaveBy(id, draft, scope)).then(() => {
       this.leaveDraft = undefined;
+    });
+  }
+
+  /**
+   * When the activity itself starts, later or earlier than the calendar's start, five minutes a
+   * tap: a game at 10:30 put in as 10:15, the time to be there (Marty, 2026-12-07). Only what
+   * the board shows changes; rides still go by the calendar's start and Arrive.
+   */
+  private nudgeStarts(e: PlanEvent, by: number): void {
+    const cur = this.startsDraft !== undefined ? this.startsDraft : (e.actual_start ?? null);
+    const next = Math.min(e.end, (cur ?? e.start) + by);
+    this.startsDraft = next === e.start ? null : next;
+    this.timesOpen = { ...this.timesOpen, starts: true };
+    if (this.startsTimer) clearTimeout(this.startsTimer);
+    this.startsTimer = setTimeout(() => this.flushStarts(), ARRIVE_SAVE_MS);
+  }
+
+  private clearStarts(): void {
+    this.startsDraft = null;
+    this.timesOpen = { ...this.timesOpen, starts: false };
+    this.flushStarts();
+  }
+
+  private flushStarts(): void {
+    if (this.startsTimer) clearTimeout(this.startsTimer);
+    this.startsTimer = null;
+    const draft = this.startsDraft;
+    const t = this.sel;
+    if (draft === undefined || !t || !this.backend) return;
+    const found = this.findEvent(t);
+    if (!found || (found.event.actual_start ?? null) === draft) {
+      this.startsDraft = undefined;
+      return;
+    }
+    const b = this.backend;
+    const id = found.event.id;
+    const scope = this.scope;
+    void this.save("starts", draft, () => b.setActualStart(id, draft, scope)).then(() => {
+      this.startsDraft = undefined;
     });
   }
 
@@ -3728,12 +3823,16 @@ export class MyDashLightBoard extends LitElement {
     const arrive = this.arriveDraft !== undefined ? this.arriveDraft : arrivePend !== undefined ? (arrivePend as number | null) : e.arrive_by;
     const leavePend = pendingValue("leave");
     const leave = this.leaveDraft !== undefined ? this.leaveDraft : leavePend !== undefined ? (leavePend as number | null) : (e.leave_by ?? null);
+    const startsPend = pendingValue("starts");
+    const starts =
+      this.startsDraft !== undefined ? this.startsDraft : startsPend !== undefined ? (startsPend as number | null) : (e.actual_start ?? null);
     // Arrive and Leave take a row each once set or opened; until then they're two small chips.
     // Each goes either way: earlier or later than the event's own start or end.
-    const timeRow = (kind: "arrive" | "leave", value: number): TemplateResult => {
-      const arriving = kind === "arrive";
+    const timeRow = (kind: "arrive" | "leave" | "starts", value: number): TemplateResult => {
+      const arriving = kind !== "leave";
       const base = arriving ? e.start : e.end;
-      const nudge = (by: number) => () => (arriving ? this.nudgeArrive(e, by) : this.nudgeLeave(e, by));
+      const nudge = (by: number) => () =>
+        kind === "arrive" ? this.nudgeArrive(e, by) : kind === "starts" ? this.nudgeStarts(e, by) : this.nudgeLeave(e, by);
       const stepBtn = (by: number, label: string, text: string, off: boolean): TemplateResult =>
         html`<button
           type="button"
@@ -3750,19 +3849,19 @@ export class MyDashLightBoard extends LitElement {
         </button>`;
       return html`<div class="field arrive">
         <span class="arrive-text">
-          <span class="field-label">${arriving ? "Arrive" : "Leave"}</span>
-          <span class="field-hint">${offsetText(value - base)}</span>
+          <span class="field-label">${kind === "arrive" ? "Arrive" : kind === "starts" ? "Actual start" : "Leave"}</span>
+          <span class="field-hint">${kind === "starts" ? laterText(value - base) : offsetText(value - base)}</span>
         </span>
         <span class="stepper">
           ${stepBtn(-5, "Five minutes earlier", "−", !arriving && value - 5 <= e.start)}
           <span class="arrive-value">${clock(value)}</span>
-          ${stepBtn(5, "Five minutes later", "+", false)}
+          ${stepBtn(5, "Five minutes later", "+", kind === "starts" && value + 5 > e.end)}
           <button
             type="button"
             class="step clear-time"
-            aria-label=${arriving ? "Arrive on time" : "Leave at the end"}
+            aria-label=${kind === "arrive" ? "Arrive on time" : kind === "starts" ? "Starts at its start" : "Leave at the end"}
             ?disabled=${busy}
-            @click=${() => (arriving ? this.clearArrive() : this.clearLeave())}
+            @click=${() => (kind === "arrive" ? this.clearArrive() : kind === "starts" ? this.clearStarts() : this.clearLeave())}
           >
             ×
           </button>
@@ -3772,12 +3871,14 @@ export class MyDashLightBoard extends LitElement {
     const canLeave = e.sides.includes("pick") || e.own != null;
     const showArrive = arrive != null || this.timesOpen.arrive;
     const showLeave = canLeave && (leave != null || this.timesOpen.leave);
-    const open = (kind: "arrive" | "leave") => () => {
+    const showStarts = starts != null || this.timesOpen.starts;
+    const open = (kind: "arrive" | "leave" | "starts") => () => {
       this.timesOpen = { ...this.timesOpen, [kind]: true };
     };
     const times = (): TemplateResult => html`${showArrive ? timeRow("arrive", arrive ?? e.start) : nothing}
       ${showLeave ? timeRow("leave", leave ?? e.end) : nothing}
-      ${!showArrive || (!showLeave && canLeave)
+      ${showStarts ? timeRow("starts", starts ?? e.start) : nothing}
+      ${!showArrive || (!showLeave && canLeave) || !showStarts
         ? html`<div class="field time-chips">
             <div role="group" aria-label="Times" class="chips">
               ${!showArrive
@@ -3785,6 +3886,9 @@ export class MyDashLightBoard extends LitElement {
                 : nothing}
               ${!showLeave && canLeave
                 ? html`<button type="button" class="chip" ?disabled=${busy} @click=${open("leave")}>Leave early or late</button>`
+                : nothing}
+              ${!showStarts
+                ? html`<button type="button" class="chip" ?disabled=${busy} @click=${open("starts")}>Really starts later</button>`
                 : nothing}
             </div>
           </div>`
@@ -3868,6 +3972,8 @@ export class MyDashLightBoard extends LitElement {
     if (e.own && e.along.length) notes.push(`Take along: ${e.along.map(who).join(", ")}`);
     if (e.arrive_by != null && e.arrive_by !== e.start) notes.push(`Arrive: ${offsetText(e.arrive_by - e.start)}`);
     if (e.leave_by != null && e.leave_by !== e.end) notes.push(`Leave: ${offsetText(e.leave_by - e.end)}`);
+    if (e.actual_start != null && e.actual_start !== e.start) notes.push(`Actual start: ${laterText(e.actual_start - e.start)}`);
+    if (e.actual_end != null && e.actual_end !== e.end) notes.push(`Actual end: ${laterText(e.actual_end - e.end)}`);
     const attendPend = pendingValue("attending");
     const attending = attendPend !== undefined ? Boolean(attendPend) : e.attending !== false;
     if (e.attending === false) notes.splice(0, notes.length, "Attending: no");
@@ -3877,7 +3983,7 @@ export class MyDashLightBoard extends LitElement {
 
     const today = this.today().date;
     const ahead = day.date === today ? "" : `${dayWithin(day.date, today)} · `;
-    const span = spanText(e);
+    const span = spanText(e) + (errand ? "" : arriveText(e));
     const head = html`<div class="ed-head">
         <div class="ed-titles">
           <span class="ed-title"><span class="dot" style="background:${color.color}"></span>${owner} · ${e.title}</span>

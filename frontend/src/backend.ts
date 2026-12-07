@@ -51,6 +51,8 @@ export interface Backend {
     minutes: number | null,
     scope: Scope,
   ): Promise<void>;
+  /** When the activity itself starts (its Actual start line): `minutes` past midnight, or null for the start. */
+  setActualStart(event: string, minutes: number | null, scope: Scope): Promise<void>;
   /** Who rides along. On a kid's event, `side` picks the drop-off (default) or pick-up; staying is always both. */
   setTakeAlong(
     event: string,
@@ -79,7 +81,16 @@ export interface Backend {
    * Adds an outside calendar's event to the family calendar, for `people`, named `title`; with
    * `alike`, every one from today on with the same title too. Resolves to how many were added.
    */
-  addOutside(feed: string, item: string, people: string[], title: string, alike: boolean): Promise<number>;
+  /** `early` and `later` are its Arrive early and Times already include minutes; left out, the outside calendar's own. */
+  addOutside(
+    feed: string,
+    item: string,
+    people: string[],
+    title: string,
+    alike: boolean,
+    early?: number,
+    later?: number,
+  ): Promise<number>;
   /** Deletes every event added from an outside calendar, from today on. Resolves to how many. */
   removeOutside(feed: string): Promise<number>;
   /** Answers the board's question about an added event the outside calendar dropped or changed. */
@@ -497,8 +508,24 @@ export class HassBackend implements Backend {
     return res.response;
   }
 
-  async addOutside(feed: string, item: string, people: string[], title: string, alike: boolean): Promise<number> {
-    const res = await this.ask<{ added?: number }>("add_outside", { feed, item, people, title, alike });
+  async addOutside(
+    feed: string,
+    item: string,
+    people: string[],
+    title: string,
+    alike: boolean,
+    early?: number,
+    later?: number,
+  ): Promise<number> {
+    const res = await this.ask<{ added?: number }>("add_outside", {
+      feed,
+      item,
+      people,
+      title,
+      alike,
+      ...(early != null ? { arrive_early: early } : {}),
+      ...(later != null ? { built_in: later } : {}),
+    });
     return res?.added ?? 0;
   }
 
@@ -563,6 +590,10 @@ export class HassBackend implements Backend {
         ? { event, scope }
         : { event, time: timeField(minutes), scope },
     );
+  }
+
+  setActualStart(event: string, minutes: number | null, scope: Scope): Promise<void> {
+    return this.call("set_actual_start", minutes == null ? { event, scope } : { event, time: timeField(minutes), scope });
   }
 
   setTakeAlong(
@@ -950,6 +981,10 @@ export class PreviewBackend implements Backend {
   }
 
   setLeaveBy(): Promise<void> {
+    return this.nope();
+  }
+
+  setActualStart(): Promise<void> {
     return this.nope();
   }
 

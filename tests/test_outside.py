@@ -312,6 +312,8 @@ async def test_configure_outside_calendars(
             "url": "webcal://club.example/calendar.ics",
             "people": [BEN],
             "match": ["(Red)"],
+            "arrive_early": 20,
+            "built_in": 0,
             "show": True,
             "auto": False,
         },
@@ -327,6 +329,8 @@ async def test_configure_outside_calendars(
         "match": ["(Red)"],
         "show": True,
         "auto": False,
+        "arrive_early": 20,
+        "built_in": 0,
     }
 
     # Now it's listed, to change or remove.
@@ -334,7 +338,7 @@ async def test_configure_outside_calendars(
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "outside"})
     assert result["step_id"] == "outside"
     labels = [o["label"] for o in result["data_schema"].schema["outside_calendar"].config["options"]]
-    assert labels == ["Westside Rec · For Ben · only “(Red)”", "+ Add an outside calendar"]
+    assert labels == ["Westside Rec · For Ben · only “(Red)” · arrive 20 min early", "+ Add an outside calendar"]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"outside_calendar": saved["id"]})
     assert result["step_id"] == "outside_edit"
     result = await hass.config_entries.options.async_configure(
@@ -419,3 +423,39 @@ async def test_not_now(hass: HomeAssistant, google: FakeGoogle, feed: Feed) -> N
     feed.events["new"] = event("new", PRACTICE, "20261213T090000", "20261213T095000")
     await reread(hass, entry)
     assert [m["start"]["dateTime"] for _, m in google.inserted] == ["2026-12-13T09:00:00-06:00"]
+
+
+async def test_arrive_early_and_times_already_include(hass: HomeAssistant, google: FakeGoogle, feed: Feed) -> None:
+    # Marty, 2026-12-07: a team calendar lists the game time, and the family wants to be there
+    # 20 minutes early. Its events show that before they're added, and adding writes it.
+    await load(hass, [{**CLUB, "arrive_early": 20}])
+    shown = (await outside(hass))["days"]["2026-12-01"]
+    [practice] = [i for i in shown if i["key"] == "e1|"]
+    assert (practice["arrive_early"], practice["built_in"]) == (20, 0)
+    [pajamas] = (await outside(hass))["days"]["2026-12-03"]
+    assert (pajamas["arrive_early"], pajamas["built_in"]) == (0, 0)  # All day: no times.
+    await add(hass, item="e2|", title="Ben Soccer")
+    assert google.inserted[0][1]["description"] == "--- Rides ---\nFrom: Westside Rec\nArrive: 20 min early"
+    # Changed when adding: that's what's written, not the calendar's setting.
+    await add(hass, title="Ben Soccer", arrive_early=5, built_in=15)
+    assert google.inserted[1][1]["description"].endswith(
+        "--- Rides ---\nFrom: Westside Rec\nArrive: 5 min early\nActual start: 15 min later"
+    )
+    plan = await hass.services.async_call(
+        DOMAIN, "get_plan", {"date": "2026-12-01"}, blocking=True, return_response=True
+    )
+    assert isinstance(plan, dict)
+    [game] = [e for d in plan["days"] for e in d["events"] if e["title"] == "Soccer"]
+    assert (game["start"], game["arrive_by"], game["actual_start"]) == (17 * 60, 17 * 60 - 5, 17 * 60 + 15)
+
+
+async def test_added_automatically_with_the_calendars_times_still_counts_as_untouched(
+    hass: HomeAssistant, google: FakeGoogle, feed: Feed
+) -> None:
+    entry = await load(hass, [{**AUTO, "arrive_early": 15, "built_in": 10}])
+    made = {m["extendedProperties"]["private"]["mydashlight_feed_item"]: m for m in google.events[FAMILY]}
+    assert made["e2|"]["description"].endswith("Arrive: 15 min early\nActual start: 10 min later")
+    # The club drops it: the lines it was added with aren't a change, so it goes by itself.
+    del feed.events["e2"]
+    await reread(hass, entry)
+    assert (FAMILY, made["e2|"]["id"]) in google.deleted
