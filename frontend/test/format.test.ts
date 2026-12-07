@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ago, clock, clockAmPm, dayLabel, duration, hourLabel, nowIn, offsetText, timeField } from "../src/format.ts";
+import { ago, clock, clockAmPm, dayLabel, dayWithin, duration, hourLabel, nowIn, offsetText, timeField } from "../src/format.ts";
 
 test("clock times", () => {
   assert.equal(clock(945), "3:45");
@@ -50,4 +50,11 @@ test("early or late against an event's own time, as the notes write it", () => {
   assert.equal(offsetText(-60), "1 hr early");
   assert.equal(offsetText(70), "1 hr 10 min late");
   assert.equal(offsetText(0), "on time");
+});
+
+test("a day a week or more off gets its date, so it isn't read as this week's", () => {
+  assert.equal(dayWithin("2026-12-10", "2026-12-05"), "Thu");
+  assert.equal(dayWithin("2026-12-11", "2026-12-05"), "Fri");
+  assert.equal(dayWithin("2026-12-12", "2026-12-05"), "Sat Dec 12");
+  assert.equal(dayWithin("2026-12-17", "2026-12-05"), "Thu Dec 17");
 });

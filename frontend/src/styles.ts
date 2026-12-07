@@ -946,6 +946,41 @@ export const styles = css`
     font-weight: 600;
     color: var(--faint);
   }
+  /* Under the last day: where the board ends, and a quiet button for the week after. */
+  .board-end {
+    left: 72px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .board-end .empty {
+    position: static;
+  }
+  /* A phone's board scrolls sideways: keep both in view, one under the other. */
+  .phone .board-end {
+    left: 16px;
+    max-width: 300px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .more-days {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .more-days:active {
+    background: var(--line-2);
+  }
+  .more-days:disabled {
+    border-style: dashed;
+    color: var(--faint);
+  }
   .grid {
     left: 60px;
     height: 1px;
@@ -3157,6 +3192,9 @@ export const styles = css`
     background: rgba(var(--rgb), 0.1);
   }
   /* One kid's month filling the tab: room for each day's whole menu. */
+  .lunch-card[hidden] {
+    display: none;
+  }
   .lunch-card.wide {
     padding: 16px 16px 14px;
   }
@@ -3278,6 +3316,13 @@ export const styles = css`
     transition:
       opacity 0.18s ease,
       transform 0.18s ease;
+  }
+  /* More than a week: a column a week, so each row is one weekday and the picker stays short. */
+  .rail.weeks {
+    display: grid;
+    grid-template-rows: repeat(7, auto);
+    grid-auto-flow: column;
+    column-gap: 8px;
   }
   .rail-wrap.out .rail {
     opacity: 1;

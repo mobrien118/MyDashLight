@@ -2,7 +2,7 @@
 
 ![The rides board in Compact view](images/rides-compact.png)
 
-The kitchen app's first screen is everyone's week of rides: a column for each kid, then one for
+The kitchen app's first screen is everyone's rides for the next two weeks: a column for each kid, then one for
 each parent. A kid's column holds their activities and their time in a car; a parent's column
 holds their trips out of the house, with dots for who's in the car, and their busy times. A tinted band links a kid's car time to whoever is driving.
 
@@ -30,9 +30,18 @@ and opens Timeline; in Timeline it says **Condense**, with arrows pointing toget
 
 A **Rides | Chores | Lunch** switch at the top flips between this board, the [chores board](chores.md#chores-on-the-board) and the [Lunch tab](lunch.md).
 
-## Moving through the week
+## Moving through the days
 
-What's over drops off, so more of the week fits on screen. An activity stays until it has ended
+The board shows today and the 13 days after it. Under the last day it says where it ends ("That's
+everything through Sunday, December 13") with a **Show next week** button that adds the week after,
+up to four weeks; it takes a moment while Home Assistant plans those days. The kitchen screen goes
+back to two weeks when nobody has touched it for a few minutes, and so does a reload. The column
+headings ("7 this week", a parent's trips and driving time) and Needs attention still count just
+this week, the first seven days. A day a week or more away is named with its date ("Next trip · Tue
+Dec 15") so it isn't mistaken for this week's. The first week is drawn first and the rest a moment
+later, so opening the board stays quick on a small computer like a Raspberry Pi.
+
+What's over drops off, so more fits on screen. An activity stays until it has ended
 and the drive home is done; a trip, a car ride or a busy time goes once it ends. In Timeline, today
 starts just before now, and anything already under way runs in from the top with an open (dashed)
 top edge. Today's heading counts what's left ("2 activities left", or "All done for today"), days
@@ -40,9 +49,9 @@ before today go altogether, and all-day events stay until their day is over. Not
 asks for attention any more. Add `?past=show` to the address to keep everything on the board.
 
 There's no row of day buttons taking up the top of the screen: the board is one long scroll
-through the week, with each day's heading pinned at the top as you go. Swipe (or drag, or use the
-mouse wheel) to move through the days. While the board is moving, the week's days slide out at its
-right edge, each with dots for what's on and a red count for what needs sorting out; tap one to go
+through the days, with each day's heading pinned at the top as you go. Swipe (or drag, or use the
+mouse wheel) to move through the days. While the board is moving, the days slide out at its
+right edge (a column for each week, so each row is one weekday), each with dots for what's on and a red count for what needs sorting out; tap one to go
 straight there. They tuck away a moment later, leaving a small tab beside the board to pull them
 out again. Tapping a day's date also goes to that day and brings out the others. Once you've moved
 off today (or, in Timeline, well away from now), a **Today** button appears at the bottom to jump
@@ -52,7 +61,7 @@ back. Add `?daypicker=off` to the address to leave out the days at the edge.
 
 The **Needs attention** list shows chores that are overdue or due today, then ride problems in the next 48 hours (no driver, late, a kid
 waiting, a parent still at work, a kid double-booked) with the suggested fixes, plus heads-ups
-for today and tomorrow. Problems later in the week show in red on their day's heading ("1 to sort
+for today and tomorrow. Problems later on show in red on their day's heading ("1 to sort
 out") and as a red count on that day at the board's edge. Tap any activity, car or trip to change who drives each way, whether the driver
 stays, who's taken along, and the arrive-by time. **Really starts later** is for a game put in
 as the time to be there: set when the game itself starts, and the board shows it then, with
@@ -124,7 +133,7 @@ Either address can pick how it opens, so each screen can have its own:
 | `?page=chores` | Opens on the chores board instead of rides |
 | `?page=lunch` | Opens on the Lunch tab instead of rides |
 | `?past=show` | Keeps activities and trips that are over on the board, for checking what happened |
-| `?daypicker=off` | Leaves out the week's days that slide out at the board's edge while scrolling |
+| `?daypicker=off` | Leaves out the days that slide out at the board's edge while scrolling |
 | `?keyboard=off` | Hides the on-screen keyboard, for a screen with a real keyboard |
 | `?cursor=show` | Keeps the mouse pointer on screen |
 

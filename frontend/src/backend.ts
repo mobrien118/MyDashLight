@@ -25,6 +25,11 @@ export interface Backend {
   ): () => void;
   /** Reads the plan again now. */
   refresh(): Promise<void>;
+  /**
+   * How many days from today the plan should cover, from {@link DAYS} (the start) to
+   * {@link MAX_DAYS}. A plan that far ahead follows once it's made.
+   */
+  showDays(days: number): void;
   /** With `stay`, also sets whether the driver stays, in the same save. */
   setRide(
     event: string,
@@ -184,8 +189,12 @@ export interface HassConnection {
 }
 
 const DOMAIN = "mydashlight";
-/** Days to show: today and the six after it, all the backend plans. */
-export const DAYS = 7;
+/** Days the board shows to start: today and the 13 after it. */
+export const DAYS = 14;
+/** "Show next week" adds this many days at a time... */
+export const MORE_DAYS = 7;
+/** ...up to four weeks, as far as MyDashLight plans. */
+export const MAX_DAYS = 28;
 /** How often to read the plan when Home Assistant can't push changes. It reads what's already planned, so it's cheap. */
 export const POLL_MS = 30_000;
 /** A read that hasn't answered by now is given up on, so the next one can go. */
@@ -245,7 +254,7 @@ class LiveFeed<T> {
   private gen = 0;
   private closed = false;
   private readonly conn: HassConnection;
-  private readonly type: string;
+  private readonly message: Record<string, unknown>;
   private readonly onMessage: (msg: T) => void;
   private readonly onFailed: (err: unknown) => void;
   private readonly onReady = (): void => this.open();
@@ -253,12 +262,12 @@ class LiveFeed<T> {
 
   constructor(
     conn: HassConnection,
-    type: string,
+    message: Record<string, unknown> & { type: string },
     onMessage: (msg: T) => void,
     onFailed: (err: unknown) => void,
   ) {
     this.conn = conn;
-    this.type = type;
+    this.message = message;
     this.onMessage = onMessage;
     this.onFailed = onFailed;
     conn.addEventListener?.("ready", this.onReady);
@@ -281,7 +290,7 @@ class LiveFeed<T> {
           this.live = true;
           this.onMessage(msg);
         },
-        { type: this.type },
+        this.message,
         { resubscribe: false },
       )
       .then(
@@ -329,6 +338,7 @@ export class HassBackend implements Backend {
   }>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private rides: LiveFeed<{ plan: Plan | null }> | null = null;
+  private days = DAYS;
   private reading: Promise<void> | null = null;
   private readonly onVisible = (): void => {
     if (
@@ -372,9 +382,27 @@ export class HassBackend implements Backend {
     void this.refresh();
     // Live updates, when this version of MyDashLight pushes them (0.5 and later). Until they
     // come, and whenever they stop, the board reads the plan every so often instead.
+    this.openRides();
+    this.timer = setInterval(() => {
+      if (this.live) return;
+      void this.refresh();
+      this.rides?.open();
+    }, POLL_MS);
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", this.onVisible);
+    this.conn.addEventListener?.("ready", this.onReady);
+    this.conn.addEventListener?.("disconnected", this.onDisconnected);
+  }
+
+  /** The live plan, for as many days as the board shows. */
+  private openRides(): void {
+    this.rides?.close();
+    const message: { type: string; days?: number } = { type: `${DOMAIN}/rides/subscribe` };
+    // Left out for the usual two weeks, so it's the same ask as before "Show next week".
+    if (this.days !== DAYS) message.days = this.days;
     this.rides = new LiveFeed<{ plan: Plan | null }>(
       this.conn,
-      `${DOMAIN}/rides/subscribe`,
+      message,
       (msg) => {
         if (msg.plan) this.emit(msg.plan);
         else
@@ -388,15 +416,14 @@ export class HassBackend implements Backend {
       () => undefined,
     );
     this.rides.open();
-    this.timer = setInterval(() => {
-      if (this.live) return;
-      void this.refresh();
-      this.rides?.open();
-    }, POLL_MS);
-    if (typeof document !== "undefined")
-      document.addEventListener("visibilitychange", this.onVisible);
-    this.conn.addEventListener?.("ready", this.onReady);
-    this.conn.addEventListener?.("disconnected", this.onDisconnected);
+  }
+
+  showDays(days: number): void {
+    const n = Math.min(MAX_DAYS, Math.max(DAYS, Math.round(days)));
+    if (n === this.days) return;
+    this.days = n;
+    // Asks again with the new number. Without live updates, the reads stay at two weeks.
+    if (this.rides) this.openRides();
   }
 
   private stop(): void {
@@ -636,7 +663,7 @@ export class HassBackend implements Backend {
     };
     const feed = new LiveFeed<{ chores: ChoresPayload | null }>(
       this.conn,
-      `${DOMAIN}/chores/subscribe`,
+      { type: `${DOMAIN}/chores/subscribe` },
       (msg) => {
         if (stopped) return;
         seen = true;
@@ -662,7 +689,7 @@ export class HassBackend implements Backend {
     let seen = false;
     const feed = new LiveFeed<{ lunch: LunchPayload | null }>(
       this.conn,
-      `${DOMAIN}/lunch/subscribe`,
+      { type: `${DOMAIN}/lunch/subscribe` },
       (msg) => {
         if (stopped) return;
         seen = true;
@@ -740,11 +767,13 @@ export class HassBackend implements Backend {
   }
 }
 
-/** The offline preview: a fixed week. Changes show a note instead of saving. */
+/** The offline preview: a fixed sample plan. Changes show a note instead of saving. */
 export class PreviewBackend implements Backend {
   readonly saves = false;
   readonly live = false;
   private readonly plan: Plan;
+  private days = DAYS;
+  private onPlan: ((plan: Plan) => void) | null = null;
   private chores: ChoresPayload | null;
   private onChores: ((chores: ChoresPayload | null) => void) | null = null;
   private lunch: LunchPayload | null;
@@ -904,11 +933,27 @@ export class PreviewBackend implements Backend {
   }
 
   watch(onPlan: (plan: Plan) => void): () => void {
-    queueMicrotask(() => onPlan(this.plan));
-    return () => undefined;
+    this.onPlan = onPlan;
+    queueMicrotask(() => onPlan(this.shown()));
+    return () => {
+      this.onPlan = null;
+    };
   }
 
   async refresh(): Promise<void> {}
+
+  showDays(days: number): void {
+    this.days = Math.min(MAX_DAYS, Math.max(DAYS, days));
+    const emit = this.onPlan;
+    // A moment's wait, like Home Assistant planning the extra days.
+    if (emit) setTimeout(() => emit(this.shown()), 400);
+  }
+
+  /** The sample plan for as many days as the board shows. */
+  private shown(): Plan {
+    const plan = this.plan;
+    return plan.days.length > this.days ? { ...plan, days: plan.days.slice(0, this.days) } : plan;
+  }
 
   private nope(): Promise<void> {
     return Promise.reject(

@@ -66,6 +66,26 @@ test("a column per kid, then one per driver, in the order set up in Home Assista
   for (let i = 1; i < columns.length; i++) assert.ok(columns[i]!.x >= columns[i - 1]!.x + columns[i - 1]!.w);
 });
 
+/** The sample week, then the same week again: two weeks, the way the board starts. */
+function twoWeeks(): typeof plan {
+  const start = Date.parse(`${FIRST}T12:00:00Z`);
+  const days = [...plan.days, ...plan.days].map((d, i) => ({ ...d, date: new Date(start + i * 86_400_000).toISOString().slice(0, 10) }));
+  return { ...plan, days };
+}
+
+test("column headings and Needs attention count this week, even with two weeks shown", () => {
+  const two = twoWeeks();
+  assert.deepEqual(
+    columnsFor(two, 1160).columns.map((c) => c.sub),
+    columnsFor(plan, 1160).columns.map((c) => c.sub),
+  );
+  const a = attention(two, today);
+  const b = attention(plan, today);
+  assert.equal(a.later, b.later);
+  assert.equal(a.laterUnassigned, b.laterUnassigned);
+  assert.equal(a.items.length, b.items.length);
+});
+
 test("a narrow screen scrolls sideways instead of squeezing the columns", () => {
   const { width, columns } = columnsFor(plan, 390);
   assert.equal(width, minWidth(3, 2));

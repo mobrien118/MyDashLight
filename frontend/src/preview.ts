@@ -1,6 +1,6 @@
 // The offline preview: the sample week, moved so it starts today. Nothing is saved.
 
-import { PreviewBackend } from "./backend.ts";
+import { MAX_DAYS, PreviewBackend } from "./backend.ts";
 import "./board.ts";
 import type { Chore, ChoresPayload, ChoreTemplate, PointsEntry } from "./chores.ts";
 import { addDays, weekday, type LunchPayload } from "./lunch.ts";
@@ -9,10 +9,14 @@ import type { OutsideItem, Plan } from "./types.ts";
 
 declare const PREVIEW_PLAN: Plan;
 
+/** The sample week moved to start today, and repeated for the four weeks "Show next week" can reach. */
 function shift(plan: Plan): Plan {
   const today = nowIn(plan.time_zone).date;
   const start = new Date(`${today}T12:00:00Z`).getTime();
-  const days = plan.days.map((d, i) => ({ ...d, date: new Date(start + i * 86_400_000).toISOString().slice(0, 10) }));
+  const days = Array.from({ length: Math.max(MAX_DAYS, plan.days.length) }, (_, i) => ({
+    ...plan.days[i % plan.days.length]!,
+    date: new Date(start + i * 86_400_000).toISOString().slice(0, 10),
+  }));
   return { ...plan, days, updated: new Date(Date.now() - 60_000).toISOString() };
 }
 

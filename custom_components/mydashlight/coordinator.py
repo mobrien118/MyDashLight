@@ -1,4 +1,5 @@
-"""Reads the calendars every minute and plans the week's rides."""
+"""Reads the calendars every minute and plans the next two weeks' rides (more while a board
+shows more)."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .changes import Target
-from .const import DOMAIN, DRIVERS, PLAN_DAYS, UPDATE_SECONDS
+from .const import DAYS_WANTED, DOMAIN, DRIVERS, MAX_PLAN_DAYS, PLAN_DAYS, UPDATE_SECONDS
 from .google import (
     CalendarEvent,
     EventNotes,
@@ -122,10 +123,17 @@ class MyDashLightCoordinator(DataUpdateCoordinator[PlanData]):
             out.append(e)
         return out
 
+    @property
+    def horizon(self) -> int:
+        """How many days to plan: the two weeks a board starts with, or more while one shows more."""
+        wanted: dict[object, int] = self.hass.data.get(DAYS_WANTED, {})
+        return min(MAX_PLAN_DAYS, max([PLAN_DAYS, *wanted.values()]))
+
     async def _async_update_data(self) -> PlanData:
         tz = dt_util.get_default_time_zone()
         today = dt_util.now(tz).date()
-        start, end = window(today, PLAN_DAYS, tz)
+        horizon = self.horizon
+        start, end = window(today, horizon, tz)
         cal_id = self.settings.events_calendar
         events: list[CalendarEvent] = []
         unavailable: list[str] = []
@@ -155,7 +163,7 @@ class MyDashLightCoordinator(DataUpdateCoordinator[PlanData]):
             settings.roles,
             settings.directory,
             today,
-            PLAN_DAYS,
+            horizon,
             tz,
             settings.home_address,
             split.escorts,

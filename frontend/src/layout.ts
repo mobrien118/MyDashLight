@@ -592,7 +592,9 @@ export function columnsFor(
   const driverW = Math.floor(unit * DRIVER_SHARE);
 
   // The week's totals count what's over too; only "Needs a ride" is about what's still to come.
-  const week = plan.whole_week ?? plan.days;
+  // Both are about this week, the plan's first seven days, even while the board shows more.
+  const week = thisWeek(plan.whole_week ?? plan.days);
+  const inWeek = new Set(week.map((d) => d.date));
   const weekEvents = new Map<string, PlanEvent[]>();
   for (const d of week) {
     for (const e of d.events) {
@@ -615,6 +617,7 @@ export function columnsFor(
   kids.forEach((k, i) => {
     const evs = weekEvents.get(k) ?? [];
     const missing = plan.days.some((d) =>
+      inWeek.has(d.date) &&
       d.events.some(
         (e) =>
           e.kid === k &&
@@ -2331,6 +2334,14 @@ export function tidyPlan(plan: Plan): Plan {
   };
 }
 
+/** The days of a plan's first week: what the column headings and Needs attention count. */
+export const WEEK_DAYS = 7;
+
+/** The plan's first {@link WEEK_DAYS} days, from its first day. */
+export function thisWeek(days: PlanDay[]): PlanDay[] {
+  return days.slice(0, WEEK_DAYS);
+}
+
 /** Heads-ups are only worth reading for today and tomorrow. */
 const HEADS_UP_DAYS = 2;
 
@@ -2343,7 +2354,7 @@ export interface Attention {
   problems: number;
   /** Rides with no driver within the window. */
   unassigned: number;
-  /** Problems later in the week, past the window. */
+  /** Problems later this week, past the window. */
   later: number;
   /** Of those, rides with no driver. */
   laterUnassigned: number;
@@ -2384,6 +2395,8 @@ export function attention(
   }
   for (const day of plan.days) {
     const ahead = daysBetween(now.date, day.date);
+    // Problems past this week wait for it: they still show on their days and in the day picker.
+    if (ahead >= WEEK_DAYS) break;
     const pre = ahead === 0 ? "" : `${shortDay(day.date)} · `;
     const events = new Map(day.events.map((e) => [e.id, e]));
     const target = (id: string | null | undefined): Target | null =>
