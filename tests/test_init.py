@@ -85,14 +85,14 @@ async def test_setup_sync_and_unload(hass: HomeAssistant, google: FakeGoogle, fr
     data = entry.runtime_data.coordinator.data
     assert data.time_zone == "America/Chicago"
     assert data.days[0]["date"] == "2026-11-03"
-    assert len(data.days) == 7
+    assert len(data.days) == 14
     assert data.event_counts == {AVA: 1, BEN: 1, "mom": 1, "dad": 0}
-    # One request for the family calendar, for today until 6 AM a week from today. It's also
+    # One request for the family calendar, for today until 6 AM two weeks from today. It's also
     # read with the lunch calendar for lunches, from the 1st of last month to the end of next month.
     rides = [u for u in google.calls if u.query["timeMin"] != "2026-10-01T00:00:00-05:00"]
     lunch = [u for u in google.calls if u.query["timeMin"] == "2026-10-01T00:00:00-05:00"]
     assert {u.query["timeMin"] for u in rides} == {"2026-11-03T00:00:00-06:00"}
-    assert {u.query["timeMax"] for u in rides} == {"2026-11-10T06:00:00-06:00"}
+    assert {u.query["timeMax"] for u in rides} == {"2026-11-17T06:00:00-06:00"}
     assert {u.query["timeMax"] for u in lunch} == {"2027-01-01T00:00:00-06:00"}
     assert len(lunch) == 2
 
@@ -134,9 +134,9 @@ async def test_get_plan(hass: HomeAssistant, google: FakeGoogle) -> None:
     assert plan["days"][0]["issues"] == []
 
     with pytest.raises(ServiceValidationError) as err:
-        await get_plan(hass, date="2026-11-09", days=2)
+        await get_plan(hass, date="2026-11-16", days=2)
     assert err.value.translation_key == "date_not_planned"
-    assert err.value.translation_placeholders == {"first": "2026-11-03", "last": "2026-11-09"}
+    assert err.value.translation_placeholders == {"first": "2026-11-03", "last": "2026-11-16"}
 
 
 async def test_one_family_calendar(hass: HomeAssistant, google: FakeGoogle) -> None:

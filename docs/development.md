@@ -84,7 +84,7 @@ notes on Google, so they show the same in the app, on phones and in Google Calen
 The event actions take the event's `id` from `get_plan`. For a repeating event, `scope: this`
 changes just that one (Google keeps it as a changed occurrence) and `scope: series` changes every
 one. Occurrences someone already changed by themselves keep their own notes in Google, so the ones
-in the next 7 days get the change too, except on a line set by hand for that one occurrence: a
+in the days MyDashLight plans (two weeks, or up to four while a board shows more) get the change too, except on a line set by hand for that one occurrence: a
 one-off driver, say, stays. Times and dates are never changed, so a moved occurrence keeps its
 time.
 
@@ -115,15 +115,19 @@ The chore actions are in [Chores](chores.md) (`get_chores`, `set_chore_done`,
 ## Live data for the app
 
 The kitchen app sends `{"type": "mydashlight/rides/subscribe"}` over Home Assistant's WebSocket
-API. It gets the week's plan straight away as an event, `{"plan": ...}`, and again whenever the
+API. It gets the plan straight away as an event, `{"plan": ...}`, and again whenever the
 plan changes, including right after one of the actions above. The plan is what `get_plan` returns
-for all seven days, plus:
+for the next two weeks, plus:
 
 - `people`: the two drivers (`mom` and `dad`, with their names), the kids in order (each kid's
   `id` is the one each event's `kid` uses), and the carpool names, for the app's
   pickers.
 - `status`: `ok` is false, with the `error`, when the last read of the calendars failed. The plan
   is then the last one that worked.
+
+Add `"days": 21` (up to 28) for more: that's the board's **Show next week**. While any board asks
+for more days, MyDashLight plans that far ahead; once it lets go, back to two weeks. `get_plan`
+takes up to 28 `days` too, but only returns days that are planned at the time.
 
 `{"plan": null}` means MyDashLight isn't running at the moment, for example while Home Assistant
 restarts. A plan follows when it's back.
