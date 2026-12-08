@@ -370,7 +370,9 @@ async def test_check_off_earns_points(hass: HomeAssistant, tasks: FakeTasks) -> 
         "leaders": [],
         "log": [],
         "possible": {AVA: 2, BEN: 0},
+        "streaks": {AVA: 0, BEN: 0},
     }
+    assert chores["recap"] is None  # nothing done last month
     today = next(c for c in chores["chores"] if c["due"] == "2026-11-04")
     assert (today["worth"], today["earned"]) == (2, None)
     # Up for grabs from midnight after its due day (no wait set); gone once it's done.
@@ -387,6 +389,7 @@ async def test_check_off_earns_points(hass: HomeAssistant, tasks: FakeTasks) -> 
     assert (row["earned"], row["open_to_others"]) == (2, None)
     assert chores["points"]["scores"][AVA] == 2
     assert chores["points"]["leaders"] == [AVA]
+    assert chores["points"]["streaks"][AVA] == 1
 
     # Ben did it before it was late: a favor, worth nothing.
     await call(hass, "set_chore_done", chore=today["id"], by="Ben")
@@ -499,6 +502,42 @@ async def test_old_points_and_earned_lines_are_taken_off(hass: HomeAssistant, ta
     assert (done_block.details, done_block.every("done_by")) == ("Bowl by the door.", ["Ava"])
     # Counted at the seed's points now, not the old copy.
     assert (await call(hass, "get_chores"))["points"]["scores"][AVA] == 3
+
+
+async def test_last_months_recap_reads_older_chores_too(hass: HomeAssistant, tasks: FakeTasks) -> None:
+    """Older chores than the board reads every minute are read once a day, for streaks and the
+    recap's personal bests."""
+    seeds = tasks.add_list(SEEDS)
+    tasks.add(
+        seeds, "Feed the cat", "--- Chore ---\nId: cat\nRepeats: Every day\nWho: Ava\nPoints: 2\nStarts: 2026-11-04"
+    )
+    kid = tasks.add_list("Chores: Ava")
+
+    def done(day: str) -> None:
+        item = tasks.add(kid, "Feed the cat", f"--- Chore ---\nFrom: cat\nFor: {day}", due=day)
+        item.update(status="completed", completed=f"{day}T23:00:00.000Z")
+
+    done("2026-08-03")  # more than 62 days ago
+    done("2026-10-05")
+    done("2026-10-06")
+    await load(hass)
+    chores = await call(hass, "get_chores")
+    recap = chores["recap"]
+    assert (recap["month"], recap["new"], recap["winners"]) == ("2026-10", True, [AVA])
+    assert recap["scores"][AVA] == 4
+    # August beats nothing, so October's 4 is Ava's best month.
+    assert {"kid": AVA, "kind": "month", "value": 4} in recap["bests"]
+    assert chores["points"]["streaks"][AVA] == 3
+    older = [c for _m, c in tasks.calls if c.query.get("completedMax")]
+    assert len(older) == 2  # one read for each kid's list
+
+    # Read once a day.
+    await refresh(hass, chores_entry(hass))
+    assert len([c for _m, c in tasks.calls if c.query.get("completedMax")]) == 2
+
+
+def chores_entry(hass: HomeAssistant) -> MockConfigEntry:
+    return hass.config_entries.async_entries(DOMAIN)[0]  # type: ignore[return-value]
 
 
 async def test_skip_or_excuse_a_chore(hass: HomeAssistant, tasks: FakeTasks, freezer: FrozenDateTimeFactory) -> None:

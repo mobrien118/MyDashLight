@@ -22,6 +22,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .chore_points import SCORE_DAYS, checkoffs, leaders, possible, scores
+from .chore_recap import recap, streaks_now
 from .chore_rules import SchoolDays, Template, parse_template, read_block, template_notes
 from .chores import (
     Chore,
@@ -72,6 +73,9 @@ class ChoreData:
     kid_lists: dict[str, str] = field(default_factory=dict)
     needs: str | None = None
     """Why chores can't work right now: ``sign_in`` or ``tasks_api``."""
+    older: list[Chore] = field(default_factory=list)
+    """Chores done before the last :data:`DONE_HISTORY_DAYS` days, for streaks and the recap's
+    personal bests. Read once a day."""
 
 
 def tasks_granted(token: Mapping[str, Any]) -> bool:
@@ -111,6 +115,11 @@ class ChoreCoordinator(DataUpdateCoordinator[ChoreData]):
         self._asked_sign_in = False
         self._saves = 0
         """Counts changes saved from the board, so a read that started before one is done again."""
+        self._older: tuple[date, tuple[str, ...], list[Chore]] | None = None
+        """The day the older chores were read, from which lists, and the chores."""
+        self._recap: tuple[ChoreData, tuple[Any, ...], dict[str, Any] | None, dict[str, int]] | None = None
+        """The last recap and streaks worked out, and what they were worked out from: every read
+        and every save makes new chore data."""
 
     @property
     def kids(self) -> dict[str, str]:
@@ -186,6 +195,7 @@ class ChoreCoordinator(DataUpdateCoordinator[ChoreData]):
             if not plan.more:
                 break
         data.chores = chores
+        data.older = await self._async_older(kid_lists, now)
         data.templates = templates
         data.seed_list = seed_list
         data.kid_lists = dict(kid_lists)
@@ -306,6 +316,32 @@ class ChoreCoordinator(DataUpdateCoordinator[ChoreData]):
                 chores.append(read_chore(item, kid, kid_lists[kid]))
         return chores
 
+    async def _async_older(self, kid_lists: Mapping[str, str], now: datetime) -> list[Chore]:
+        """Chores done before the last :data:`DONE_HISTORY_DAYS` days, read once a day. Done
+        chores are never changed or removed, so a day-old copy is good enough. If Google can't
+        be read just then, the last copy stays."""
+        lists = tuple(f"{kid}={kid_lists[kid]}" for kid in kid_lists)
+        if self._older is not None and self._older[0] == now.date() and self._older[1] == lists:
+            return self._older[2]
+        until = (now - timedelta(days=DONE_HISTORY_DAYS)).astimezone(dt_util.UTC)
+        try:
+            reads = await asyncio.gather(
+                *(self.api.async_tasks(kid_lists[kid], completed=True, completed_max=until) for kid in kid_lists)
+            )
+        except (TasksNeedSignIn, GoogleAuthError, GoogleApiDisabled):
+            raise
+        except GoogleError as err:
+            _LOGGER.debug("Couldn't read older chores: %s", err)
+            return self._older[2] if self._older is not None else []
+        older = [
+            read_chore(TaskItem(t.id, t.title, t.notes, t.due, t.completed, t.position), kid, kid_lists[kid])
+            for kid, tasks in zip(kid_lists, reads, strict=True)
+            for t in tasks
+            if t.completed is not None and t.completed < until
+        ]
+        self._older = (now.date(), lists, older)
+        return older
+
     def async_saved_task(self, chore: Chore, task: TaskRecord | None) -> None:
         """Show a chore as Google saved it, on every board straight away, without waiting for
         the next read."""
@@ -337,10 +373,25 @@ class ChoreCoordinator(DataUpdateCoordinator[ChoreData]):
         found = self.data.templates if self.data else []
         return next((t for t in found if template_id in (t.id, t.task_id)), None)
 
+    def _history(self, data: ChoreData, tz: tzinfo, now: datetime) -> tuple[dict[str, Any] | None, dict[str, int]]:
+        """Last month's recap and each kid's no-miss streak, worked out again only when the
+        chores, the settings or the day changed."""
+        key = (now.date(), self.settings.points, tuple(self.people.items()))
+        if self._recap is not None and self._recap[0] is data and self._recap[1] == key:
+            return self._recap[2], self._recap[3]
+        seen = {c.task.id for c in data.chores}
+        chores = [*data.chores, *(c for c in data.older if c.task.id not in seen)]
+        values = seed_points(data.templates)
+        month = recap(chores, self.settings.points, tz, self.kids, self.parents, values, now, own_seeds(data.templates))
+        streaks = streaks_now(chores, tz, self.people, self.kids, now)
+        self._recap = (data, key, month, streaks)
+        return month, streaks
+
     def _points(self, data: ChoreData, tz: tzinfo) -> dict[str, Any]:
-        """Everyone's points for the last few days, and the kids in the lead."""
+        """Everyone's points for the last few days, the kids in the lead, and their streaks."""
         values = seed_points(data.templates)
         now = dt_util.now(tz)
+        _month, streaks = self._history(data, tz, now)
         done = checkoffs(data.chores, self.settings.points, tz, self.people, values, now, own=own_seeds(data.templates))
         totals = scores(done, self.people)
         return {
@@ -350,6 +401,7 @@ class ChoreCoordinator(DataUpdateCoordinator[ChoreData]):
             "leaders": leaders(totals, self.kids),
             "log": [checkoff_item(c) for c in done],
             "possible": possible(data.chores, self.settings.points, values, self.kids, now.date()),
+            "streaks": streaks,
         }
 
     def payload(self) -> dict[str, Any] | None:
@@ -381,6 +433,7 @@ class ChoreCoordinator(DataUpdateCoordinator[ChoreData]):
                 self.settings.points,
             ),
             "points": self._points(data, tz),
+            "recap": self._history(data, tz, dt_util.now(tz))[0],
             "templates": [template_item(t) for t in data.templates],
             "status": {"ok": self.last_update_success and data.needs is None, "error": error, "needs": data.needs},
         }
