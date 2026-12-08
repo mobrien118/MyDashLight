@@ -2426,6 +2426,406 @@ export const styles = css`
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  /* A kid's no-miss streak beside their points. */
+  .streak {
+    flex: none;
+    margin-left: 8px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 700;
+    color: #b54708;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  /* "New" on the Chores tab and the recap button, the first days of a month. */
+  .seg-btn,
+  .recap-btn {
+    position: relative;
+  }
+  .new-pill {
+    position: absolute;
+    top: -8px;
+    right: -6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    line-height: 15px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #7a4b00;
+    background: linear-gradient(135deg, #fff3c4, #f7d774);
+    box-shadow:
+      0 0 0 1px rgba(183, 121, 31, 0.45),
+      0 1px 3px rgba(0, 0, 0, 0.12);
+    pointer-events: none;
+  }
+
+  /* The monthly chore recap, over the whole screen. */
+  .rc-back {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(28, 30, 34, 0.45);
+  }
+  .recap {
+    position: fixed;
+    inset: 22px;
+    z-index: 41;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 20px;
+    background: var(--surface-2);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  }
+  .rc-top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 30px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .rc-trophy {
+    font-size: 34px;
+    line-height: 1;
+  }
+  .rc-titles {
+    flex: 1;
+    min-width: 0;
+  }
+  .rc-titles h2 {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .rc-sub {
+    color: var(--muted);
+    font-size: 15px;
+  }
+  .rc-body {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(380px, 520px) 1fr;
+    gap: 22px;
+    padding: 22px 30px 26px;
+    overflow: auto;
+  }
+  .rc-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+  .rc-label {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .rc-right h3.rc-label {
+    margin: 0 0 10px 2px;
+  }
+  .rc-who {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .rc-who .avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+  }
+  .rc-who.md .avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+  }
+  .rc-name {
+    font-weight: 800;
+    color: var(--k, var(--ink));
+    white-space: nowrap;
+  }
+  .rc-pts {
+    font-weight: 800;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .rc-note {
+    font-size: 15px;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+  .rc-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 26px 30px;
+    background: linear-gradient(180deg, #fffaf0 0%, #fff 55%);
+  }
+  .rc-crown {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    margin-top: 20px;
+  }
+  .rc-crown-av {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+  }
+  .rc-crown-av .avatar.big {
+    width: 84px;
+    height: 84px;
+    font-size: 38px;
+    box-shadow:
+      0 0 0 4px #fff,
+      0 0 0 7px #f2c94c;
+  }
+  .rc-crown-av .avatar.big + .avatar.big {
+    margin-left: -18px;
+  }
+  .rc-crown-icon {
+    position: absolute;
+    top: -26px;
+    left: 42px;
+    transform: translateX(-50%) rotate(-8deg);
+    font-size: 30px;
+  }
+  .rc-winner {
+    font-size: 38px;
+    line-height: 1.1;
+    font-weight: 800;
+    color: #7a4b00;
+  }
+  .rc-winner small {
+    display: block;
+    margin-top: 6px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .rc-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-top: 24px;
+  }
+  .rc-row {
+    display: grid;
+    grid-template-columns: 140px 1fr 80px;
+    align-items: center;
+    gap: 14px;
+    font-size: 22px;
+  }
+  .rc-bar {
+    height: 18px;
+    border-radius: 999px;
+    background: var(--line-2);
+    overflow: hidden;
+  }
+  .rc-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--c);
+  }
+  .rc-bests {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 20px;
+    border-top: 1px solid var(--line-2);
+  }
+  .rc-best {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 18px 6px 6px;
+    border-radius: 999px;
+    font-size: 17px;
+    background: rgba(var(--rgb), 0.07);
+    border: 1px solid rgba(var(--rgb), 0.3);
+  }
+  .rc-right {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 22px;
+    min-width: 0;
+  }
+  .rc-weeks {
+    display: grid;
+    grid-template-columns: repeat(var(--w), minmax(0, 1fr));
+    gap: 14px;
+  }
+  .rc-week {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px 20px;
+  }
+  .rc-week-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    column-gap: 8px;
+  }
+  .rc-week-head b {
+    font-size: 17px;
+  }
+  .rc-week-head span {
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .rc-week-who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    font-size: 20px;
+  }
+  .rc-week-who .rc-pts {
+    margin-left: auto;
+    font-size: 22px;
+  }
+  .rc-rest {
+    font-size: 14px;
+    color: var(--faint);
+  }
+  .rc-week.bonus {
+    background: #fffdf5;
+    border: 1.5px dashed #e0c36a;
+    box-shadow: none;
+  }
+  .rc-week.bonus .rc-week-head b {
+    color: var(--warn-ink);
+  }
+  .rc-awards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .rc-award {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 26px 24px 24px;
+  }
+  .rc-icon {
+    font-size: 46px;
+    line-height: 1;
+  }
+  .rc-award-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink-2);
+  }
+  .rc-award-who {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    font-size: 21px;
+  }
+  .rc-big {
+    font-size: 38px;
+    line-height: 1;
+    font-weight: 800;
+  }
+  .rc-family {
+    display: grid;
+    grid-template-columns: minmax(240px, 300px) 1fr;
+    gap: 14px;
+  }
+  .rc-family .rc-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 20px 22px;
+  }
+  .rc-fam {
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .rc-fam b {
+    margin-right: 6px;
+    font-size: 40px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .rc-tease {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 19px;
+    line-height: 1.4;
+    color: var(--ink-2);
+  }
+  .rc-tease-icon {
+    font-size: 40px;
+    line-height: 1;
+  }
+  /* Narrower screens: one column that scrolls. */
+  .narrow .recap {
+    inset: 12px;
+  }
+  .narrow .rc-body {
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+  }
+  .narrow .rc-weeks {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  .narrow .rc-awards {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+  .narrow .rc-family {
+    grid-template-columns: 1fr;
+  }
+  .phone .recap {
+    inset: 0;
+    border-radius: 0;
+  }
+  .phone .rc-top {
+    padding: 14px 16px;
+  }
+  .phone .rc-titles h2 {
+    font-size: 22px;
+  }
+  .phone .rc-winner {
+    font-size: 28px;
+  }
+  .phone .rc-crown-av .avatar.big {
+    width: 64px;
+    height: 64px;
+    font-size: 28px;
+  }
+  .phone .rc-row {
+    grid-template-columns: 110px 1fr 60px;
+    font-size: 18px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .recap {
+      animation: rc-in 0.25s ease-out;
+    }
+  }
+  @keyframes rc-in {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+
   .score.lead {
     padding: 0 6px;
     border-radius: 999px;

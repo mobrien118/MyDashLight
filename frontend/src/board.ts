@@ -7,7 +7,7 @@ import { LitElement, html, nothing, svg, type PropertyValues, type TemplateResul
 import { cache } from "lit/directives/cache.js";
 import { repeat } from "lit/directives/repeat.js";
 import { BackendError, calendarProblem, DAYS, MAX_DAYS, MORE_DAYS, problemLine, type Backend, type StayDrive } from "./backend.ts";
-import { kidColor } from "./colors.ts";
+import { kidColor, type KidColor } from "./colors.ts";
 import { ago, clock, clockAmPm, dayLabel, dayWithin, duration, laterText, nowIn, offsetText, shortDay, shortMonthDay } from "./format.ts";
 import {
   DAY_HEAD,
@@ -109,6 +109,7 @@ import { styles } from "./styles.ts";
 import type { OutsideChoice, OutsideItem, Plan, PlanDay, PlanEvent, Scope, Side, UnplacedEvent } from "./types.ts";
 import { copyOf, feedName, findOutside } from "./outside.ts";
 import { NoteTip } from "./notetip.ts";
+import { bestText, leadText, listNames, momentText, monthName, runnersUp, monthSpan, standings, winnerLine, type ChoreRecap } from "./recap.ts";
 
 // Compact wraps text: it's measured in the screen's own fonts, so each box is just tall enough.
 // A hidden span rather than a canvas: a canvas can't draw the board's even-width digits.
@@ -388,6 +389,7 @@ export class MyDashLightBoard extends LitElement {
     pointsFlash: { state: true },
     manage: { state: true },
     totals: { state: true },
+    recapOpen: { state: true },
     choreEdit: { state: true },
     choreBusy: { state: true },
     removeArmed: { state: true },
@@ -455,6 +457,8 @@ export class MyDashLightBoard extends LitElement {
   declare manage: boolean;
   /** The chores page shows the cards flipped over: what each kid's points this week came from. */
   declare totals: boolean;
+  /** The monthly chore recap is showing. */
+  declare recapOpen: boolean;
   /** The cards turn over until then (ms), when the points view is opened or closed. */
   private flipUntil = 0;
   /** A chore being added or changed in the panel. */
@@ -572,6 +576,7 @@ export class MyDashLightBoard extends LitElement {
     this.pointsFlash = new Map();
     this.manage = false;
     this.totals = false;
+    this.recapOpen = false;
     this.choreEdit = null;
     this.choreBusy = false;
     this.iconMore = false;
@@ -934,6 +939,7 @@ export class MyDashLightBoard extends LitElement {
     this.closeChorePanels();
     this.manage = false;
     this.totals = false;
+    this.recapOpen = false;
     this.lunchMonth = null;
     this.lunchKid = null;
     this.menuMode = false;
@@ -1006,6 +1012,14 @@ export class MyDashLightBoard extends LitElement {
     >`;
   }
 
+
+  /** A kid's no-miss streak beside their name, "🔥12": nothing at 0. */
+  private renderStreak(kid: string): TemplateResult | typeof nothing {
+    const n = this.chores?.points?.streaks?.[kid] ?? 0;
+    if (!n) return nothing;
+    const label = `${n} ${n === 1 ? "chore" : "chores"} in a row, none missed`;
+    return html`<span class="streak" role="img" aria-label=${label} title=${label}>🔥${n}</span>`;
+  }
 
   private choreDone(c: Chore): boolean {
     const want = this.choreDraft.get(c.id);
@@ -1186,6 +1200,7 @@ export class MyDashLightBoard extends LitElement {
       this.noteTip?.hide();
       this.closeEditor();
       this.sheet = false;
+      this.recapOpen = false;
       if (this.page !== (this.urlPage ?? "rides")) this.setPage(this.urlPage ?? "rides");
       // Back to two weeks: more is for a look ahead, not for the kitchen screen to keep.
       if (this.daysWanted !== DAYS) this.showDays(DAYS);
@@ -1199,7 +1214,8 @@ export class MyDashLightBoard extends LitElement {
 
   private onKey = (e: KeyboardEvent): void => {
     if (e.key !== "Escape") return;
-    if (this.choreEdit || this.whoFor || this.forPick || this.outsideAdd) this.closeChorePanels();
+    if (this.recapOpen) this.recapOpen = false;
+    else if (this.choreEdit || this.whoFor || this.forPick || this.outsideAdd) this.closeChorePanels();
     else if (this.sel) this.closeEditor();
     else this.sheet = false;
   };
@@ -2079,6 +2095,7 @@ export class MyDashLightBoard extends LitElement {
           </main>
         </div>
         ${wide ? panel : nothing}
+        ${this.recapOpen && this.page === "chores" && this.chores?.recap ? this.renderRecap(this.chores, this.chores.recap) : nothing}
         ${this.toast
           ? html`<div class="toast" role="status">
               ${this.toast}${this.toastUndo
@@ -2117,7 +2134,9 @@ export class MyDashLightBoard extends LitElement {
     }
     const page = (p: Page, label: string, icon: TemplateResult): TemplateResult => html`
       <button type="button" class="seg-btn" aria-pressed=${this.page === p ? "true" : "false"} @click=${() => this.setPage(p)}>
-        ${icon}<span class="seg-label">${label}</span>
+        ${icon}<span class="seg-label">${label}</span>${p === "chores" && this.chores?.recap?.new
+          ? html`<span class="new-pill" title=${`${monthName(this.chores.recap)}’s chore recap is ready`}>New</span>`
+          : nothing}
       </button>
     `;
     const time = clockAmPm(now.minutes);
@@ -3077,6 +3096,156 @@ export class MyDashLightBoard extends LitElement {
       : html`<div class=${cls} style=${style}>${body}</div>`;
   }
 
+  /** Last month's chore recap, over the whole screen: winners, weeks, awards, bests and the family total. */
+  private renderRecap(data: ChoresPayload, r: ChoreRecap): TemplateResult {
+    const kids = data.kids.map((k) => k.id);
+    const names = new Map((data.people ?? data.kids).map((p) => [p.id, p.name]));
+    const plan = this.plan ? kidColors(this.plan) : undefined;
+    const color = (kid: string): KidColor => plan?.get(kid) ?? kidColor(Math.max(0, kids.indexOf(kid)));
+    const tint = (kid: string): string => {
+      const c = color(kid);
+      return `--c:${c.color};--rgb:${c.rgb};--k:${c.ink}`;
+    };
+    const who = (kid: string, size = "sm"): TemplateResult =>
+      html`<span class="rc-who ${size}" style=${tint(kid)}
+        ><span class="avatar" aria-hidden="true">${initial(names.get(kid) ?? "?")}</span><span class="rc-name">${names.get(kid) ?? "?"}</span></span
+      >`;
+    const month = monthName(r);
+    const table = standings(r, kids);
+    const top = Math.max(1, table[0]?.points ?? 0);
+    const close = (): void => {
+      this.recapOpen = false;
+    };
+    const award = (
+      icon: string,
+      title: string,
+      list: { kid: string }[],
+      big: (i: number) => string,
+      note: (i: number) => string,
+    ): TemplateResult =>
+      html`<div class="rc-card rc-award">
+        <span class="rc-icon" aria-hidden="true">${icon}</span>
+        <span class="rc-award-title">${title}</span>
+        ${list.length
+          ? html`<span class="rc-award-who">${list.map((x) => who(x.kid))}</span>
+              <span class="rc-big">${big(0)}</span>
+              <span class="rc-note">${note(0)}</span>`
+          : html`<span class="rc-note">Nobody this month.</span>`}
+      </div>`;
+    const tz = data.time_zone;
+    const lead = r.lead[0];
+    const best = r.best_7_days[0];
+    const thief = r.thief[0];
+    const run = r.no_miss[0];
+    return html`<div class="rc-back" @click=${close}></div>
+      <div class="recap" role="dialog" aria-modal="true" aria-label=${`${month} chore recap`}>
+        <div class="rc-top">
+          <span class="rc-trophy" aria-hidden="true">🏆</span>
+          <div class="rc-titles">
+            <h2>${month} recap</h2>
+            <span class="rc-sub">Points from chores checked off ${monthSpan(r.start, r.end)}</span>
+          </div>
+          <button type="button" class="btn dark" @click=${close}>Done</button>
+        </div>
+        <div class="rc-body">
+          <section class="rc-card rc-hero" aria-label="Month winner">
+            <span class="rc-label">Month winner</span>
+            ${r.winners.length
+              ? html`<div class="rc-crown">
+                  <span class="rc-crown-av">
+                    ${r.winners.map((k) => html`<span class="avatar big" style=${tint(k)} aria-hidden="true">${initial(names.get(k) ?? "?")}</span>`)}
+                    <span class="rc-crown-icon" aria-hidden="true">👑</span>
+                  </span>
+                  <div class="rc-winner">
+                    ${listNames(r.winners, names)} ${r.winners.length > 1 ? "win" : "wins"} ${month}!
+                    <small>${winnerLine(r, kids, names)}</small>
+                  </div>
+                </div>`
+              : html`<div class="rc-winner">No kid scored in ${month}.</div>`}
+            <div class="rc-rows">
+              ${table.map(
+                (row) => html`<div class="rc-row" style=${tint(row.kid)}>
+                  ${who(row.kid, "md")}
+                  <span class="rc-bar"><i style=${`width:${(row.points / top) * 100}%`}></i></span>
+                  <span class="rc-pts">${pointsText(row.points)}</span>
+                </div>`,
+              )}
+            </div>
+            ${r.bests.length
+              ? html`<div class="rc-bests">
+                  <span class="rc-label">New personal bests</span>
+                  ${r.bests.map((b) => html`<span class="rc-best" style=${tint(b.kid)}>${who(b.kid)}<span>${bestText(b)}</span></span>`)}
+                </div>`
+              : nothing}
+          </section>
+          <div class="rc-right">
+            <section aria-label="Weekly winners">
+              <h3 class="rc-label">Weekly winners</h3>
+              <div class="rc-weeks" style=${`--w:${r.weeks.length}`}>
+                ${r.weeks.map(
+                  (w, i) => html`<div class="rc-card rc-week ${w.bonus ? "bonus" : ""}">
+                    <span class="rc-week-head"><b>${w.bonus ? "Bonus round" : `Week ${i + 1}`}</b><span>${monthSpan(w.start, w.end)}</span></span>
+                    ${w.winners.length
+                      ? html`<span class="rc-week-who">${w.winners.map((k) => who(k))}<span class="rc-pts">${pointsText(w.scores[w.winners[0]!] ?? 0)}</span></span>`
+                      : html`<span class="rc-note">No points</span>`}
+                    <span class="rc-rest">${runnersUp(w, names)}</span>
+                  </div>`,
+                )}
+              </div>
+            </section>
+            <section aria-label="Awards">
+              <h3 class="rc-label">Awards</h3>
+              <div class="rc-awards">
+                ${award(
+                  "👑",
+                  "Longest in the lead",
+                  r.lead,
+                  () => (lead ? leadText(lead.minutes) : ""),
+                  () => (lead?.from && lead.to ? `Held the ★ from ${momentText(lead.from, tz)} to ${momentText(lead.to, tz)}` : ""),
+                )}
+                ${award(
+                  "📈",
+                  "Best 7 days",
+                  r.best_7_days,
+                  () => (best ? pointsText(best.points) : ""),
+                  () => (best?.at ? `The highest the 7-day points got, on ${momentText(best.at, tz)}` : ""),
+                )}
+                ${award(
+                  "🦝",
+                  "Biggest thief",
+                  r.thief,
+                  () => (thief ? `${thief.chores} ${thief.chores === 1 ? "chore" : "chores"}` : ""),
+                  () => (thief ? `Grabbed ${thief.chores === 1 ? "a chore" : `${thief.chores} chores`} that were up for grabs, for ${pointsText(thief.points)} ${thief.points === 1 ? "point" : "points"}` : ""),
+                )}
+                ${award(
+                  "🔥",
+                  "Longest no-miss run",
+                  r.no_miss,
+                  () => (run ? `${run.streak} in a row` : ""),
+                  () => "Chores done without missing one. Excused ones don’t break it.",
+                )}
+              </div>
+            </section>
+            <div class="rc-family">
+              <div class="rc-card">
+                <span class="rc-label">Family total</span>
+                <span class="rc-fam"><b>${pointsText(r.family)}</b> points, all of us</span>
+              </div>
+              ${r.parents
+                ? html`<div class="rc-card">
+                    <span class="rc-label">Missed opportunities</span>
+                    <span class="rc-tease"><span class="rc-tease-icon" aria-hidden="true">😏</span><span
+                        ><b>${listNames(r.parents.who, names)}</b> swooped in on <b>${r.parents.chores}</b> of your chores, worth
+                        <b>${pointsText(r.parents.points)} ${r.parents.points === 1 ? "point" : "points"}</b>. Those could have been yours.</span
+                      ></span>
+                  </div>`
+                : nothing}
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
   private renderChores(): TemplateResult {
     const data = this.chores;
     if (data === undefined) return html`<div class="chores-message"><p>Loading chores…</p></div>`;
@@ -3121,6 +3290,12 @@ export class MyDashLightBoard extends LitElement {
     return html`<div class="chores-scroll">
       <div class="chores-bar">
         <span class="chores-hint">${this.totals ? `Points from the last ${data.points?.days ?? 7} days, out of what each kid’s own chores were worth.` : "Tap a chore when it’s done."}</span>
+        ${data.recap
+          ? html`<button type="button" class="btn recap-btn" @click=${() => {
+              this.closeChorePanels();
+              this.recapOpen = true;
+            }}><span aria-hidden="true">🏆</span> ${monthName(data.recap)} recap${data.recap.new ? html`<span class="new-pill">New</span>` : nothing}</button>`
+          : nothing}
         ${data.points
           ? html`<button type="button" class="btn ${this.totals ? "dark" : ""}" aria-pressed=${this.totals ? "true" : "false"} @click=${() => {
               this.closeChorePanels();
@@ -3142,7 +3317,7 @@ export class MyDashLightBoard extends LitElement {
             <div class="chore-head">
               <span class="avatar" aria-hidden="true">${initial(col.name)}</span>
               <span class="ch-text">
-                <span class="name-row"><span class="name">${col.name}</span>${this.renderScore(col.kid, this.totals)}</span>
+                <span class="name-row"><span class="name">${col.name}</span>${this.renderScore(col.kid, this.totals)}${this.renderStreak(col.kid)}</span>
                 <span class="sub-row"
                   ><span class="sub">${this.totals ? doneCount(pointsLog(data, col.kid).length) : left ? `${left} to do` : col.done.length ? "All done for now" : "Nothing to do now"}</span
                   >${this.renderLunchChip(col.kid)}</span

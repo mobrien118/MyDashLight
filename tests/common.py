@@ -415,6 +415,8 @@ class FakeTasks:
             found = [i for i in items if url.query.get("showCompleted") == "true" or i["status"] != "completed"]
             if since := url.query.get("completedMin"):
                 found = [i for i in found if i["status"] != "completed" or i["completed"] >= since.replace("Z", "")]
+            if until := url.query.get("completedMax"):
+                found = [i for i in found if i["status"] != "completed" or i["completed"] < until.replace("Z", "")]
             return AiohttpClientMockResponse(method, url, json={"items": found})
         if method == "POST":
             item = self.add(list_id, data["title"], data.get("notes", ""))

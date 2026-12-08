@@ -85,8 +85,14 @@ chore's `worth` and `earned`, and under `points`, everyone's `scores` for the la
 and parents, by id), the `leaders` (the kids with the most, or none while everyone has 0), and the
 `log`: each check-off counted, newest first, with who did it, who it was for, when, its points and
 whether it was late, and `possible`: what each kid's own chores due in those 7 days (today included)
-were worth on time, excused ones left out. The board's **Points this week** button shows the log,
-with each score as `12½/15` beside the name.
+were worth on time, excused ones left out, and `streaks`: each kid's no-miss streak. The board's
+**Points this week** button shows the log, with each score as `12½/15` beside the name.
+
+**No-miss streak.** The 🔥 number beside a kid's name on the Chores board is how many of their own
+chores in a row, by due day, they've done without a miss. A chore that went late (missed, done
+late, or taken by someone else once it was up for grabs) or was skipped starts it again from 0.
+Excused chores, and favors (someone else did it before it was late), don't count either way. It's
+hidden at 0.
 
 The actions: `mydashlight.get_chores` returns the chores the board shows (each kid's open and
 overdue chores, those coming up, and those done today) and the templates;
@@ -126,3 +132,31 @@ week or month joins that list only on its last day, so the list stays short. Wit
 the Chores board says how to add the first one.
 
 ![Points this week](images/points.png)
+
+## Monthly recap
+
+![November recap](images/recap.png)
+
+The **🏆 November recap** button (named for last month) on the Chores board opens last month's
+results over the whole screen. For the first 5 days of a month, it and the **Chores** tab say
+**New**. It's worked out fresh from Google Tasks with the same points rules as the board, so
+changing a chore's points changes past months too. Points count in the week and month they were
+checked off.
+
+- **Month winner** and everyone's total. Ties share a win, and 0 never wins.
+- **Weekly winners**, with weeks starting on the 1st: days 1-7, 8-14, 15-21 and 22-28. The days after
+  that are a **Bonus round** with its own winner; they count toward the month like any other day.
+- **Longest in the lead**: the longest time a kid held the ★ on the 7-day score, to the minute
+  (a check-off leaves the score exactly 7 days after it was made).
+- **Best 7 days**: the highest a kid's 7-day score got.
+- **Biggest thief**: the most chores grabbed from another kid once they were up for grabs.
+- **Longest no-miss run**: the highest a kid's 🔥 streak got.
+- **New personal bests** (best month, week, 7 days or streak), once there's an earlier month to beat.
+- **Family total**: everyone's points together. Parents' points count only here; the awards are for kids.
+- **Missed opportunities**: kids' chores a parent took once they were up for grabs, at what the
+  kid would have earned on time.
+
+`get_chores` returns it as `recap`, or `null` when nobody earned anything last month. Chores done
+more than 62 days ago, which the board doesn't read every minute, are read once a day for the
+streaks and personal bests. Nothing new is stored.
+

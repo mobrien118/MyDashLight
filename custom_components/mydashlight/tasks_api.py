@@ -87,10 +87,16 @@ class GoogleTasksApi:
             return
 
     async def async_tasks(
-        self, list_id: str, *, completed: bool = True, completed_min: datetime | None = None
+        self,
+        list_id: str,
+        *,
+        completed: bool = True,
+        completed_min: datetime | None = None,
+        completed_max: datetime | None = None,
     ) -> list[TaskRecord]:
         """The tasks on a list. With ``completed``, done ones too (including those cleared
-        from view in the Google Tasks app), only those done since ``completed_min`` if given."""
+        from view in the Google Tasks app), only those done since ``completed_min`` and before
+        ``completed_max`` if given."""
         params = {
             "fields": f"nextPageToken,items({_TASK_FIELDS})",
             "showCompleted": "true" if completed else "false",
@@ -98,6 +104,8 @@ class GoogleTasksApi:
         }
         if completed and completed_min is not None:
             params["completedMin"] = _rfc3339(completed_min)
+        if completed and completed_max is not None:
+            params["completedMax"] = _rfc3339(completed_max)
         items = await self._pages(_tasks_path(list_id), params)
         return [t for i in items if (t := parse_task(i)) is not None]
 

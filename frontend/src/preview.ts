@@ -3,6 +3,7 @@
 import { MAX_DAYS, PreviewBackend } from "./backend.ts";
 import "./board.ts";
 import type { Chore, ChoresPayload, ChoreTemplate, PointsEntry } from "./chores.ts";
+import type { ChoreRecap } from "./recap.ts";
 import { addDays, weekday, type LunchPayload } from "./lunch.ts";
 import { nowIn } from "./format.ts";
 import type { OutsideItem, Plan } from "./types.ts";
@@ -118,6 +119,7 @@ function sampleChores(plan: Plan): ChoresPayload {
     kids: kids.map((k) => ({ id: k.id, name: k.name })),
     chores,
     points: samplePoints(plan, kids.map((k) => k.id)),
+    recap: sampleRecap(plan, today),
     templates: sampleTemplates(kids.map((k) => k.id)),
     people: [
       ...kids.map((k) => ({ id: k.id, name: k.name, role: "kid" as const })),
@@ -169,7 +171,55 @@ function samplePoints(plan: Plan, kids: string[]): NonNullable<ChoresPayload["po
   [14, 11, 6].forEach((n, i) => {
     if (kids[i]) possible[kids[i]!] = n;
   });
-  return { days: 7, default: 1, scores, leaders: kids.length ? [kids[0]!] : [], log, possible };
+  // The first kid missed a chore yesterday, so only the others have a streak going.
+  const streaks: Record<string, number> = {};
+  [0, 43, 6].forEach((n, i) => {
+    if (kids[i]) streaks[kids[i]!] = n;
+  });
+  return { days: 7, default: 1, scores, leaders: kids.length ? [kids[0]!] : [], log, possible, streaks };
+}
+
+/** A made-up recap of last month: a close race, every award, and the parents swooping in. */
+function sampleRecap(plan: Plan, today: string): ChoreRecap | null {
+  const [a, b, c] = (plan.people?.kids ?? []).map((k) => k.id);
+  const parents = (plan.people?.drivers ?? []).map((d) => d.id);
+  if (!a || !b || !c) return null;
+  const first = new Date(`${today.slice(0, 8)}01T12:00:00Z`);
+  first.setUTCMonth(first.getUTCMonth() - 1);
+  const ym = first.toISOString().slice(0, 7);
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  const d = (n: number): string => `${ym}-${String(n).padStart(2, "0")}`;
+  // The sample family is on Central time, 6 hours behind UTC in winter.
+  const at = (n: number, h: number, m: number): string => new Date(Date.parse(`${d(n)}T00:00:00Z`) + ((h + 6) * 60 + m) * 60_000).toISOString();
+  const week = (from: number, to: number, scores: number[], bonus = false): ChoreRecap["weeks"][number] => {
+    const s = { [a]: scores[0]!, [b]: scores[1]!, [c]: scores[2]! };
+    const top = Math.max(...scores);
+    return { start: d(from), end: d(to), bonus, scores: s, winners: [a, b, c].filter((k) => s[k] === top) };
+  };
+  const weeks = [week(1, 7, [13, 11.5, 9]), week(8, 14, [12, 14, 10]), week(15, 21, [14.5, 12, 13]), week(22, 28, [11, 11, 12.5])];
+  if (last > 28) weeks.push(week(29, last, [3, 4, 2], true));
+  const scores: Record<string, number> = { [a]: 53.5, [b]: 52.5, [c]: 46.5 };
+  parents.forEach((p, i) => (scores[p] = i ? 13 : 18));
+  return {
+    month: ym,
+    start: d(1),
+    end: d(last),
+    new: Number(today.slice(8)) <= 5,
+    scores,
+    winners: [a],
+    family: Object.values(scores).reduce((x, y) => x + y, 0),
+    weeks,
+    lead: [{ kid: a, minutes: (4 * 24 + 6) * 60 + 12, from: at(15, 9, 40), to: at(19, 15, 52) }],
+    best_7_days: [{ kid: b, points: 17.5, at: at(14, 19, 12) }],
+    thief: [{ kid: c, chores: 6, points: 5 }],
+    no_miss: [{ kid: b, streak: 41 }],
+    bests: [
+      { kid: a, kind: "month", value: 53.5 },
+      { kid: c, kind: "week", value: 13 },
+      { kid: b, kind: "streak", value: 41 },
+    ],
+    parents: parents.length ? { who: parents, chores: 8, points: 11 } : null,
+  };
 }
 
 /** The templates behind the sample chores, plus one typed into Google Tasks and not set up yet. */

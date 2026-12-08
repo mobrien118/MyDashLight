@@ -36,6 +36,7 @@ MyDashLight is two parts in one repository:
 | `chore_rules.py` | Reads and writes chore templates and chores in Google Tasks notes, and works out the days each template makes a chore for. |
 | `chores.py` | The chore engine: what to make, fix, remove, mark missed or close out on the kids' lists, and what the board shows. |
 | `chore_points.py` | What a check-off earns, and each person's score for the last 7 days. |
+| `chore_recap.py` | The monthly chore recap and each kid's no-miss streak. |
 | `tasks_api.py` | A small Google Tasks client: task lists and the tasks on them. |
 | `chore_coordinator.py` | Reads the templates and the kids' lists every minute and keeps the lists filled. |
 | `chore_services.py` | The chore actions: get the chores, check one off, and save or remove a template. |
@@ -55,7 +56,7 @@ MyDashLight is two parts in one repository:
 
 The modules that do the thinking (`who.py`, `shared.py`, `week.py`, `planner.py`, `board.py`,
 `payload.py`, `notes.py`, `changes.py`, `google.py`, `routes.py`, `travel.py`, `settings.py`,
-`reminders.py`, `location.py`, `chore_rules.py`, `chores.py`, `chore_points.py`, `tasks_api.py`,
+`reminders.py`, `location.py`, `chore_rules.py`, `chores.py`, `chore_points.py`, `chore_recap.py`, `tasks_api.py`,
 `school.py`, `menu_feed.py`, `ical.py` and `outside.py`) don't import Home Assistant, so they can be tested and reused on
 their own.
 

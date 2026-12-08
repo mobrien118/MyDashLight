@@ -3,6 +3,7 @@
 
 import { kidColor, type KidColor } from "./colors.ts";
 import { daysBetween, shortDay, shortMonthDay } from "./format.ts";
+import type { ChoreRecap } from "./recap.ts";
 
 export type ChoreState = "upcoming" | "open" | "overdue" | "done" | "late" | Skip;
 /** Closed without doing it: skipped (counts as a miss) or excused (sick, away). Earns nothing. */
@@ -65,6 +66,8 @@ export interface ChorePoints {
   log?: PointsEntry[];
   /** By kid id: what their own chores due in those days were worth on time (0.29.9 and later). */
   possible?: Record<string, number>;
+  /** By kid id: their own chores done in a row without a miss (0.33 and later). */
+  streaks?: Record<string, number>;
 }
 
 /** A chore checked off in the last few days, and what it earned whoever did it. */
@@ -143,6 +146,8 @@ export interface ChoresPayload {
   people?: Person[];
   chores: Chore[];
   points?: ChorePoints;
+  /** Last full month's recap, or null when nobody earned anything (MyDashLight 0.33 and later). */
+  recap?: ChoreRecap | null;
   templates: ChoreTemplate[];
   /** `needs` says what's stopping chores: signing in to Google again, or the Tasks API. */
   status: { ok: boolean; error: string | null; needs: "sign_in" | "tasks_api" | null };
