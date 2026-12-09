@@ -155,7 +155,7 @@ checked off.
 - **Longest no-miss run**: the highest a kid's 🔥 streak got.
 - **New personal bests** (best month, week, 7 days or streak), once there's an earlier month to beat.
 - **Family total**: everyone's points together. Parents' points count only here; the awards are for kids.
-- **Missed opportunities**: kids' chores a parent took once they were up for grabs, at what the
+- **Missed opportunities**: kids' chores a parent checked off, early favors included, at what the
   kid would have earned on time.
 
 `get_chores` returns it as `recap`, or `null` when nobody earned anything last month. Chores done

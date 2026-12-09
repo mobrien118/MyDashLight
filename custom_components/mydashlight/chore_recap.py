@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, tzinfo
 from typing import Any, Final
 
-from .chore_points import SCORE_DAYS, PointsSettings, doer, earned, late_after, open_to_others, worth
+from .chore_points import SCORE_DAYS, PointsSettings, doer, earned, late_after, worth
 from .chores import Chore
 
 NEW_DAYS: Final = 5
@@ -274,15 +274,18 @@ def recap(
     scooped: dict[str, int] = {}
     scooped_points = 0
     for d in done:
-        if not start <= d.at < end or d.by == d.chore.kid:
-            continue
-        if d.by in steals:
+        if start <= d.at < end and d.by != d.chore.kid and d.by in steals:
             steals[d.by].append(d.points)
-        elif d.by in parents and d.chore.kid in kids:
-            opens = open_to_others(d.chore, settings, tz, own)
-            if opens is not None and d.at >= opens:
-                scooped[d.by] = scooped.get(d.by, 0) + 1
-                scooped_points += worth(d.chore, settings, values)
+    # Every kid's chore a parent checked off, early favors too: each one cost the kid its points.
+    for chore in chores:
+        at = chore.task.completed
+        if at is None or chore.closed or chore.skipped or chore.kid not in kids or not start <= at < end:
+            continue
+        by = doer(chore, people)
+        points = worth(chore, settings, values)
+        if by in parents and points > 0:
+            scooped[by] = scooped.get(by, 0) + 1
+            scooped_points += points
     most_steals = max((len(v) for v in steals.values()), default=0)
 
     steps, _now = streak_steps(chores, tz, people, now)

@@ -16,7 +16,7 @@ KIDS = {"ava": "Ava", "ben": "Ben"}
 PARENTS = {"mom": "Robin", "dad": "Sam"}
 PEOPLE = {**KIDS, **PARENTS}
 SETTINGS = PointsSettings()
-VALUES = {"t1": 2}
+VALUES = {"t1": 2, "lunch": 0}
 NOW = datetime(2026, 12, 2, 15, 0, tzinfo=CENTRAL)
 _ids = count()
 
@@ -152,12 +152,13 @@ def test_biggest_thief_and_missed_opportunities() -> None:
         chore(date(2026, 11, 7), at(11, 7, 8), kid="ben", by="Ava"),  # a favor: no points, no steal
         chore(date(2026, 11, 9), at(11, 10, 8), kid="ava", by="Ben"),
         chore(date(2026, 11, 12), at(11, 13, 8), kid="ava", by="Robin"),  # a parent scooped it
-        chore(date(2026, 11, 14), at(11, 14, 8), kid="ava", by="Sam"),  # a parent's favor
+        chore(date(2026, 11, 14), at(11, 14, 8), kid="ava", by="Sam"),  # a parent's favor counts too
+        chore(date(2026, 11, 16), at(11, 16, 8), kid="ava", by="Sam", template="lunch"),  # worth 0
     ]
     r = make(chores)
     assert r is not None
     assert r["thief"] == [{"kid": "ava", "chores": 2, "points": 2.0}]
-    assert r["parents"] == {"who": ["mom"], "chores": 1, "points": 2}
+    assert r["parents"] == {"who": ["mom", "dad"], "chores": 2, "points": 4}
     assert r["scores"]["mom"] == 1.0
 
 
