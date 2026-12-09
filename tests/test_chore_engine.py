@@ -366,6 +366,7 @@ async def test_check_off_earns_points(hass: HomeAssistant, tasks: FakeTasks) -> 
     assert chores["points"] == {
         "days": 7,
         "default": 1,
+        "late_share": 50,
         "scores": dict.fromkeys((AVA, BEN, "mom", "dad"), 0.0),
         "leaders": [],
         "log": [],

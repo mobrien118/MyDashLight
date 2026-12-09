@@ -110,7 +110,7 @@ function sampleChores(plan: Plan): ChoresPayload {
   add(2, "🧸", "Tidy room", { repeats: "weekly", due: day(4), shows_from: day(1), state: "upcoming" });
   // Night before: due on the school day, showing from the evening before.
   const school = addDays(today, weekday(today) === 4 ? 3 : 1);
-  add(1, "🥪", "Pack lunch", { repeats: "school", due: school, shows_from: today, for_day: school });
+  add(1, "🥪", "Pack lunch", { repeats: "school", due: school, shows_from: today, for_day: school, worth: 0 });
   return {
     updated: new Date(Date.now() - 60_000).toISOString(),
     today,
@@ -176,7 +176,7 @@ function samplePoints(plan: Plan, kids: string[]): NonNullable<ChoresPayload["po
   [0, 43, 6].forEach((n, i) => {
     if (kids[i]) streaks[kids[i]!] = n;
   });
-  return { days: 7, default: 1, scores, leaders: kids.length ? [kids[0]!] : [], log, possible, streaks };
+  return { days: 7, default: 1, late_share: 50, scores, leaders: kids.length ? [kids[0]!] : [], log, possible, streaks };
 }
 
 /** A made-up recap of last month: a close race, every award, and the parents swooping in. */

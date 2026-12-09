@@ -2944,6 +2944,14 @@ export const styles = css`
   .attn-chores .chore {
     min-height: 54px;
   }
+  /* What doing it would earn now: a quiet number, no label. */
+  .chore-worth {
+    margin-left: auto;
+    flex: none;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--muted);
+  }
   .attn-chores .chore-title {
     font-size: 15px;
     line-height: 20px;

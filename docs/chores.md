@@ -81,7 +81,7 @@ turns late before someone else earns points for it. From then until it's done, t
 stolen** turned on in its editor (like practicing piano) is never up for grabs, and its
 check-off panel has no "Someone else did". Keep the late share under 100%, or two kids
 would earn more by swapping their chores than by doing their own. `get_chores` returns each
-chore's `worth` and `earned`, and under `points`, everyone's `scores` for the last 7 days (kids
+chore's `worth` and `earned`, and under `points`, the `default` points and `late_share`, everyone's `scores` for the last 7 days (kids
 and parents, by id), the `leaders` (the kids with the most, or none while everyone has 0), and the
 `log`: each check-off counted, newest first, with who did it, who it was for, when, its points and
 whether it was late, and `possible`: what each kid's own chores due in those 7 days (today included)
@@ -127,7 +127,9 @@ paused or removed there too. A task typed straight into the Chore seeds list in 
 shows at the top of the Chores board under **needs setting up**; tap it to pick who does it and
 when.
 The **Needs attention** list starts with a Chores section: every kid's overdue chores and the ones
-due today, with the kid's name, and they can be checked off right there. A chore done sometime this
+due today, with the kid's name and, at the right, what doing it now would earn (`+2`, or the late
+share once it's overdue, such as `+1` for a 2-point chore at 50%; nothing for a 0-point chore like
+Pack lunch). They can be checked off right there. A chore done sometime this
 week or month joins that list only on its last day, so the list stays short. With no chores yet,
 the Chores board says how to add the first one.
 

@@ -397,6 +397,7 @@ class ChoreCoordinator(DataUpdateCoordinator[ChoreData]):
         return {
             "days": SCORE_DAYS,
             "default": self.settings.points.default,
+            "late_share": self.settings.points.late_share,
             "scores": totals,
             "leaders": leaders(totals, self.kids),
             "log": [checkoff_item(c) for c in done],
