@@ -28,6 +28,7 @@ import {
   pointsLog,
   pointsNote,
   upForGrabs,
+  worthNow,
 } from "../src/chores.ts";
 import { kidColor } from "../src/colors.ts";
 
@@ -362,6 +363,21 @@ test("what each person's points came from", () => {
   assert.equal(pointsNote(ava[0]!, data), "9:00 AM · late · from Ben");
   assert.equal(pointsNote(ava[1]!, data), "Tue 7:00 AM");
   assert.equal(pointsNote(ava[2]!, data), "Tue 7:00 AM · from Cleo · a favor");
+});
+
+test("what a chore would earn now: all of it on time, the late share once overdue, nothing for 0 or done", () => {
+  const points = (late_share?: number): ChoresPayload => ({
+    ...payload([]),
+    points: { days: 7, default: 1, scores: {}, leaders: [], ...(late_share === undefined ? {} : { late_share }) },
+  });
+  assert.equal(worthNow(chore("ava", "Vacuum", { worth: 2 }), points(50)), 2);
+  assert.equal(worthNow(chore("ava", "Vacuum", { worth: 3, state: "overdue" }), points(50)), 1.5);
+  assert.equal(worthNow(chore("ava", "Vacuum", { worth: 3, state: "overdue" }), points(40)), 1.2);
+  assert.equal(worthNow(chore("ava", "Vacuum", { worth: 3, state: "overdue" }), points()), 1.5, "an older MyDashLight: half");
+  assert.equal(worthNow(chore("ava", "Vacuum", { worth: 3, state: "overdue" }), points(0)), null, "late pays nothing");
+  assert.equal(worthNow(chore("ava", "Pack lunch", { worth: 0 }), points(50)), null);
+  assert.equal(worthNow(chore("ava", "Vacuum", { worth: 2, state: "done" }), points(50)), null);
+  assert.equal(worthNow(chore("ava", "Vacuum"), points(50)), null, "points are off or MyDashLight is older");
 });
 
 test("up for grabs once the wait after late is over, and not once it's done", () => {

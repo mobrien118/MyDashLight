@@ -55,6 +55,7 @@ import {
   parsePoints,
   pointsText,
   weeklyPoints,
+  worthNow,
   choresNeedingAttention,
   defaultDays,
   draftFields,
@@ -3055,8 +3056,9 @@ export class MyDashLightBoard extends LitElement {
 
   // Chores
 
-  /** One chore: tap anywhere on it to check it off, or to open it again. */
-  private renderChoreRow(c: Chore, withName = false): TemplateResult {
+  /** One chore: tap anywhere on it to check it off, or to open it again. In Needs attention
+   * (``panel``) it says whose it is, and what doing it would earn now as a quiet "+2". */
+  private renderChoreRow(c: Chore, panel = false): TemplateResult {
     const data = this.chores!;
     const done = this.choreDone(c);
     const kid = data.kids.findIndex((k) => k.id === c.kid);
@@ -3073,7 +3075,8 @@ export class MyDashLightBoard extends LitElement {
     const flash = done ? this.pointsFlash.get(c.id) : undefined;
     // Quiet on purpose: a word beside the note, not a badge.
     const grabs = !done && upForGrabs(c, Date.now());
-    const label = `${withName ? `${name}: ` : ""}${c.title}. ${note ? `${note}. ` : ""}${grabs ? "Up for grabs. " : ""}${flash ? `Earned ${pointsText(flash)}. ` : ""}${done ? "Done." : "Tap when it’s done."}`;
+    const worth = panel && !done ? worthNow(c, data) : null;
+    const label = `${panel ? `${name}: ` : ""}${c.title}. ${note ? `${note}. ` : ""}${grabs ? "Up for grabs. " : ""}${worth ? `Worth ${pointsText(worth)}. ` : ""}${flash ? `Earned ${pointsText(flash)}. ` : ""}${done ? "Done." : "Tap when it’s done."}`;
     const body = html`<span class="box" aria-hidden="true"
         >${done
           ? svg`<svg width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d=${isSkip(shown.state) ? "M6 12h12" : "M5 12.5l4.5 4.5L19 7.5"}/></svg>`
@@ -3081,12 +3084,16 @@ export class MyDashLightBoard extends LitElement {
       >
       ${c.icon ? html`<span class="chore-icon" aria-hidden="true">${c.icon}</span>` : nothing}
       <span class="chore-text">
-        <span class="chore-title">${withName ? html`<span class="chore-kid">${name}</span> · ` : nothing}${c.title}</span>
+        <span class="chore-title">${panel ? html`<span class="chore-kid">${name}</span> · ` : nothing}${c.title}</span>
         ${note || grabs
           ? html`<span class="chore-note">${note}${grabs ? html`<span class="grabs">${note ? " · " : ""}up for grabs</span>` : nothing}</span>`
           : nothing}
       </span>
-      ${flash ? html`<span class="pts-flash" aria-hidden="true">+${pointsText(flash)}</span>` : nothing}`;
+      ${flash
+        ? html`<span class="pts-flash" aria-hidden="true">+${pointsText(flash)}</span>`
+        : worth
+          ? html`<span class="chore-worth" aria-hidden="true">+${pointsText(worth)}</span>`
+          : nothing}`;
     const cls = `chore ${done ? "done" : ""} ${isSkip(shown.state) ? "skipped" : ""} ${c.state === "overdue" && !done ? "overdue" : ""} ${canTap ? "" : "later"}`;
     const style = `--c:${color.color};--rgb:${color.rgb};--k:${color.ink}`;
     return canTap

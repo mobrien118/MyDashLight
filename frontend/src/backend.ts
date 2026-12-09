@@ -868,10 +868,11 @@ export class PreviewBackend implements Backend {
           done_by: null,
           earned: null,
         };
-      // Roughly as MyDashLight scores it: all of it on time by its kid, half late, nothing for a favor.
+      // Roughly as MyDashLight scores it: all of it on time by its kid, the late share late, nothing for a favor.
       const worth = c.worth ?? data.points?.default ?? 1;
       const who = by ?? c.kid;
-      const earned = skip ? 0 : c.state === "overdue" ? worth / 2 : who === c.kid ? worth : 0;
+      const late = Math.round((worth * (data.points?.late_share ?? 50)) / 10) / 10;
+      const earned = skip ? 0 : c.state === "overdue" ? late : who === c.kid ? worth : 0;
       return {
         ...c,
         state: skip ?? (c.state === "overdue" ? ("late" as const) : ("done" as const)),

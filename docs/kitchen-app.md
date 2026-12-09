@@ -59,7 +59,7 @@ back. Add `?daypicker=off` to the address to leave out the days at the edge.
 
 ## Needs attention and changing a ride
 
-The **Needs attention** list shows chores that are overdue or due today, then ride problems in the next 48 hours (no driver, late, a kid
+The **Needs attention** list shows chores that are overdue or due today (each with a quiet `+2`: what doing it now would earn), then ride problems in the next 48 hours (no driver, late, a kid
 waiting, a parent still at work, a kid double-booked) with the suggested fixes, plus heads-ups
 for today and tomorrow. Problems later on show in red on their day's heading ("1 to sort
 out") and as a red count on that day at the board's edge. Tap any activity, car or trip to change who drives each way, whether the driver

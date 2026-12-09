@@ -58,6 +58,8 @@ export interface ChorePoints {
   days: number;
   /** What a chore is worth when its seed doesn't say. */
   default: number;
+  /** Percent of a chore's points for doing it late (MyDashLight 0.33.1 and later). */
+  late_share?: number;
   /** By person id: the kids and the parents. */
   scores: Record<string, number>;
   /** The kids with the most points, ties included; none when nobody has any. */
@@ -571,6 +573,18 @@ export function pointsText(n: number): string {
   const whole = Math.trunc(n);
   if (Math.abs(Math.abs(n - whole) - 0.5) < 1e-9) return `${n < 0 ? "-" : ""}${Math.abs(whole) || ""}½`;
   return String(Math.round(n * 10) / 10);
+}
+
+/**
+ * What checking ``c`` off would earn right now: all its points while it's on time, the late share
+ * once it's overdue (for anyone, the kid it's for included). Null when it's done or worth nothing,
+ * so a Pack lunch shows no number.
+ */
+export function worthNow(c: Chore, data: ChoresPayload): number | null {
+  if (isDone(c) || c.worth == null) return null;
+  const share = c.state === "overdue" ? Math.max(0, Math.min(100, data.points?.late_share ?? 50)) : 100;
+  const n = Math.round((c.worth * share) / 10) / 10;
+  return n > 0 ? n : null;
 }
 
 /** The kid is in the lead on points (ties share it; nobody leads at 0). */
