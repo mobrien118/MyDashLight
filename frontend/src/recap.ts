@@ -30,7 +30,7 @@ export interface ChoreRecap {
   no_miss: { kid: string; streak: number }[];
   /** New personal bests, once there's an earlier month to beat. */
   bests: { kid: string; kind: "month" | "week" | "7_days" | "streak"; value: number }[];
-  /** Kids' chores a parent took once they were up for grabs, at what the kid would have earned. */
+  /** Kids' chores a parent checked off (favors too), at what the kid would have earned. */
   parents: { who: string[]; chores: number; points: number } | null;
 }
 
