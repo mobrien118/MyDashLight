@@ -96,6 +96,8 @@ class EventRef:
     """The event's pop-up reminders, or None for the calendar's default."""
     private: tuple[tuple[str, str], ...] = ()
     """The event's private properties, where MyDashLight marks the reminder it set."""
+    color: str | None = None
+    """The event's own color in Google Calendar, or None for the calendar's."""
     no_ride_unless_named: bool = False
     """It needs no ride only because it has no address and its notes name no driver yet."""
     busy_only: Literal["", "days", "home", "anywhere"] = ""
@@ -405,6 +407,7 @@ def build_week(
                     sides,
                     ev.popups,
                     ev.private,
+                    color=ev.color,
                     no_ride_unless_named=no_ride_unless_named,
                     notes=written,
                 )
@@ -466,6 +469,7 @@ def build_week(
                         ("drop", "pick"),
                         ev.popups,
                         ev.private,
+                        color=ev.color,
                         notes=human_notes(ev.description),
                     )
                     if notes.problems:
@@ -517,6 +521,7 @@ def build_week(
                         ("drop", "pick"),
                         ev.popups,
                         ev.private,
+                        color=ev.color,
                         busy_only=why,
                         notes=written,
                     )

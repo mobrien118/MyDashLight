@@ -41,6 +41,7 @@ from .alerts import CalendarReminders, Notifier, async_remove_sent
 from .api import OAuthTokens
 from .chore_coordinator import STORE_KEY as CHORE_STORE_KEY, STORE_VERSION as CHORE_STORE_VERSION, ChoreCoordinator
 from .chore_services import async_setup_chore_services
+from .colors import NotGoingColors
 from .const import (
     CONF_KID_ID,
     CONF_KIDS,
@@ -84,6 +85,7 @@ class MyDashLightData:
     chores: ChoreCoordinator
     lunch: LunchCoordinator
     outside: OutsideCoordinator
+    colors: NotGoingColors | None = None
 
 
 type MyDashLightConfigEntry = ConfigEntry[MyDashLightData]
@@ -139,7 +141,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: MyDashLightConfigEntry) 
     chores = ChoreCoordinator(hass, entry, GoogleTasksApi(websession, tokens), settings, asyncio.Lock(), lunch.school)
     outside = OutsideCoordinator(hass, entry, api, settings, lock, websession)
     coordinator.outside = outside
-    entry.runtime_data = MyDashLightData(settings, api, coordinator, notifier, reminders, lock, chores, lunch, outside)
+    colors = NotGoingColors(hass, api, lock, settings.color_not_going)
+    entry.runtime_data = MyDashLightData(
+        settings, api, coordinator, notifier, reminders, lock, chores, lunch, outside, colors
+    )
 
     @callback
     def plan_updated() -> None:
@@ -148,11 +153,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: MyDashLightConfigEntry) 
         if coordinator.last_update_success:
             notifier.async_plan_updated(coordinator.data.days, coordinator.data.week)
             reminders.async_plan_updated(coordinator.data.days, coordinator.data.week.days)
+            colors.async_plan_updated(coordinator.data.week.days)
 
     # This listener also keeps the coordinator polling, which it only does while something listens.
     entry.async_on_unload(coordinator.async_add_listener(plan_updated))
     entry.async_on_unload(notifier.async_stop)
     entry.async_on_unload(reminders.async_stop)
+    entry.async_on_unload(colors.async_stop)
     entry.async_on_unload(lambda: async_dispatcher_send(hass, SIGNAL_PLAN_UPDATED, None))
     plan_updated()
 

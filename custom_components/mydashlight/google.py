@@ -26,10 +26,14 @@ _MAX_PAGES: Final = 40
 _CALENDAR_FIELDS: Final = "nextPageToken,items(id,summary,summaryOverride,primary)"
 _EVENT_FIELDS: Final = (
     "nextPageToken,items(id,etag,status,eventType,summary,location,description,start,end,"
-    "transparency,recurringEventId,attendees(self,responseStatus),reminders,extendedProperties(private))"
+    "transparency,recurringEventId,attendees(self,responseStatus),reminders,colorId,extendedProperties(private))"
 )
 REMINDER_MARK: Final = "mydashlight_reminder"
 """Private event property holding the minutes of the reminder MyDashLight set, or empty."""
+NOT_GOING_MARK: Final = "mydashlight_not_going"
+"""Private event property that is "1" while the event is red because MyDashLight made it so."""
+NOT_GOING_COLOR: Final = "11"
+"""Google's Tomato, the red among the event colors."""
 _NOTES_FIELDS: Final = "id,etag,summary,description,recurringEventId"
 # Event types that never mean a kid's activity or a parent being busy.
 _IGNORED_EVENT_TYPES: Final = frozenset({"workingLocation", "birthday"})
@@ -105,6 +109,8 @@ class CalendarEvent:
     the event uses the calendar's default reminders."""
     private: tuple[tuple[str, str], ...] = ()
     """Private properties, only seen on this calendar's copy of the event."""
+    color: str | None = None
+    """The event's own color (Google's colorId), or None for the calendar's."""
 
     @property
     def all_day(self) -> bool:
@@ -305,6 +311,28 @@ class GoogleCalendarApi:
         )
         return str(body.get("etag") or "")
 
+    async def async_mark_not_going(
+        self, calendar_id: str, event_id: str, etag: str, not_going: bool, *, reset_color: bool = True
+    ) -> str:
+        """Make an event red and mark it as MyDashLight's doing, or take the mark off and, with
+        ``reset_color``, give it the calendar's color again.
+
+        Raises :class:`GoogleConflict` when the event changed since ``etag``. Returns the new etag.
+        """
+        fields: dict[str, Any] = {"extendedProperties": {"private": {NOT_GOING_MARK: "1" if not_going else ""}}}
+        if not_going:
+            fields["colorId"] = NOT_GOING_COLOR
+        elif reset_color:
+            fields["colorId"] = None  # PATCH clears a field sent as null.
+        body = await self._request(
+            "PATCH",
+            _event_path(calendar_id, event_id),
+            {"fields": "id,etag", "sendUpdates": "none"},
+            json=fields,
+            headers={"If-Match": etag},
+        )
+        return str(body.get("etag") or "")
+
     async def async_add_all_day(
         self,
         calendar_id: str,
@@ -485,6 +513,7 @@ def parse_event(item: Mapping[str, Any], calendar_id: str) -> CalendarEvent | No
         recurring_id=item.get("recurringEventId") if isinstance(item.get("recurringEventId"), str) else None,
         popups=_popups(item.get("reminders")),
         private=_private(item.get("extendedProperties")),
+        color=item.get("colorId") if isinstance(item.get("colorId"), str) and item.get("colorId") else None,
     )
 
 

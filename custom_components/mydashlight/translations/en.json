@@ -142,12 +142,14 @@
         "data": {
           "events_calendar": "Family calendar",
           "lunch_calendar": "Lunch calendar",
-          "kids": "Kids"
+          "kids": "Kids",
+          "color_not_going": "Color events nobody's going to red"
         },
         "data_description": {
           "events_calendar": "The shared calendar with everyone's events.",
           "lunch_calendar": "Optional. A calendar of its own, just for MyDashLight, where it keeps each kid's school lunches (titled like \"Ava Lunch: Pizza\"). Not the family calendar.",
-          "kids": "Each kid's name, as titles start with it, in the order their lanes are shown. Add other names for them under Settings."
+          "kids": "Each kid's name, as titles start with it, in the order their lanes are shown. Add other names for them under Settings.",
+          "color_not_going": "When the board marks an event as not going, or its title starts with \"NO\", it turns red in Google Calendar. It goes back to the calendar's color when someone's going again. Events you colored red yourself are left alone."
         }
       },
       "outside": {

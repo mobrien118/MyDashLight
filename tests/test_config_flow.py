@@ -313,7 +313,7 @@ async def test_options_calendars(hass: HomeAssistant, google: FakeGoogle) -> Non
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "calendars"})
     assert result["step_id"] == "calendars"
     defaults = result["data_schema"]({})
-    assert defaults == {"events_calendar": FAMILY, "kids": ["Ava", "Ben"]}
+    assert defaults == {"events_calendar": FAMILY, "kids": ["Ava", "Ben"], "color_not_going": True}
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"events_calendar": FAMILY, "lunch_calendar": FAMILY, "kids": ["Ben"]}
@@ -332,6 +332,7 @@ async def test_options_calendars(hass: HomeAssistant, google: FakeGoogle) -> Non
     ]
     assert entry.options["events_calendar"] == FAMILY
     assert entry.options["lunch_calendar"] is None
+    assert entry.options["color_not_going"] is True
     assert entry.options["mom_name"] == "Robin"
     assert [k.calendar_id for k in entry.runtime_data.settings.roles.kids] == ["kid-cleo", BEN]
 

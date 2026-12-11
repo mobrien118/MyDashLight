@@ -17,6 +17,7 @@ from .const import (
     CONF_CALENDAR_REMINDERS,
     CONF_CARPOOLS,
     CONF_CHORE_DAYS,
+    CONF_COLOR_NOT_GOING,
     CONF_DAD_ALIASES,
     CONF_DAD_NAME,
     CONF_DAD_NOTIFY,
@@ -103,6 +104,8 @@ class HubSettings:
     """The shared family calendar, or empty until it's picked."""
     lunch_calendar: str = ""
     """The calendar the kids' lunches are kept on, or empty when there's none."""
+    color_not_going: bool = True
+    """Color events nobody is going to red in Google Calendar."""
     people: People = field(default_factory=People)
     """Who's who, for reading the names at the start of each title."""
     outside: tuple[OutsideFeed, ...] = ()
@@ -166,6 +169,7 @@ class HubSettings:
             lunch_markers=_lunch_feeds(options.get(CONF_LUNCH_MARKERS), kids),
             events_calendar=str(options.get(CONF_EVENTS_CALENDAR) or ""),
             lunch_calendar=str(options.get(CONF_LUNCH_CALENDAR) or ""),
+            color_not_going=bool(options.get(CONF_COLOR_NOT_GOING, True)),
             people=People(
                 kids={k.calendar_id: k.name for k in kids},
                 parents=names,

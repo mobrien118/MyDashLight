@@ -712,6 +712,12 @@ async def test_apply_a_take_along_fix(hass: HomeAssistant, google: FakeGoogle) -
     assert first_drive(entry)["kids"] == [AVA, BEN]
 
 
+def notes_patches(google: FakeGoogle) -> list[tuple[str, str, str, dict[str, Any]]]:
+    """Changes to events' notes and titles, leaving out the red for events nobody is going to
+    (see test_colors)."""
+    return [p for p in google.patches if "colorId" not in p[3]]
+
+
 async def test_not_attending(hass: HomeAssistant, google: FakeGoogle) -> None:
     google.add(
         FAMILY,
@@ -728,17 +734,17 @@ async def test_not_attending(hass: HomeAssistant, google: FakeGoogle) -> None:
     assert planned(entry, "tap")["attending"] is False
 
     await call(hass, "set_attending", event="piano", attending=False)
-    assert google.patches[-1][3] == {"description": "Bring the music book.\n\n--- Rides ---\nAttending: no"}
+    assert notes_patches(google)[-1][3] == {"description": "Bring the music book.\n\n--- Rides ---\nAttending: no"}
     piano = planned(entry, "piano")
     assert (piano["attending"], piano["drop"], piano["pick"]) == (False, "none", "none")
 
     # Going again takes the old NO off the title too. Being at home doesn't stop this one.
     await call(hass, "set_attending", event="tap", attending=True)
-    assert google.patches[-1][3] == {"description": "", "summary": "Ava Tap"}
+    assert notes_patches(google)[-1][3] == {"description": "", "summary": "Ava Tap"}
     tap = planned(entry, "tap")
     assert (tap["title"], tap["attending"]) == ("Tap", True)
 
     # Nothing to write when nothing changes.
-    count = len(google.patches)
+    count = len(notes_patches(google))
     await call(hass, "set_attending", event="tap", attending=True)
-    assert len(google.patches) == count
+    assert len(notes_patches(google)) == count

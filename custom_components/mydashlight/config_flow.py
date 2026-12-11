@@ -45,6 +45,7 @@ from .const import (
     CONF_CALENDAR_REMINDERS,
     CONF_CARPOOLS,
     CONF_CHORE_DAYS,
+    CONF_COLOR_NOT_GOING,
     CONF_DAD_ALIASES,
     CONF_DAD_NAME,
     CONF_DAD_NOTIFY,
@@ -507,12 +508,16 @@ class MyDashLightOptionsFlow(OptionsFlowWithReload):
                         CONF_EVENTS_CALENDAR: user_input[CONF_EVENTS_CALENDAR],
                         CONF_LUNCH_CALENDAR: user_input.get(CONF_LUNCH_CALENDAR) or None,
                         CONF_KIDS: _kids_from(_kid_names(user_input[CONF_KIDS]), options.get(CONF_KIDS)),
+                        CONF_COLOR_NOT_GOING: bool(user_input.get(CONF_COLOR_NOT_GOING, True)),
                     }
                 )
             current = user_input
+        schema = _calendars_schema(self._calendars, current).extend(
+            {vol.Required(CONF_COLOR_NOT_GOING, default=current.get(CONF_COLOR_NOT_GOING, True)): BooleanSelector()}
+        )
         return self.async_show_form(
             step_id="calendars",
-            data_schema=_calendars_schema(self._calendars, current),
+            data_schema=schema,
             errors=errors,
             description_placeholders={"account": self.config_entry.unique_id or ""},
         )
