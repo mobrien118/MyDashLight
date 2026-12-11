@@ -156,6 +156,13 @@ raises no problems or reminders, and never clashes with anything. Besides `Atten
 habit of starting the title with a capital `NO` (`NO Soccer`, `NO - Soccer`, `NO: Soccer`) counts
 too, and the board shows the title without it.
 
+Either way, the event turns red in Google Calendar (Tomato), so it stands out there too. When
+someone's going again, or the `NO` comes off the title, it goes back to the calendar's color. Only
+an event nobody is going to turns red: taking one kid off a shared event that the others still go
+to doesn't. MyDashLight keeps a hidden note on the event saying it made it red, so an event you
+colored red yourself is never changed, and if you pick another color for a red one, yours stays.
+Events that are over are left as they are. Turn this off under **Configure > Calendars**.
+
 Arrive, Leave, Actual start and Actual end are written against the event's own times, so they
 still hold when an event moves, and the same line suits every week of a repeating event. `Arrive adjust` and `Pick-up
 adjust` read the same as `Arrive` and `Leave`. An older `Arrive by` or `Leave by` clock time keeps
