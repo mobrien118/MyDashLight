@@ -3,6 +3,7 @@ import { css } from "lit";
 export const styles = css`
   :host {
     --bg: #f4f3ef;
+    --day-bar: #e8e6e0;
     --surface: #ffffff;
     --surface-2: #f9f8f5;
     --ink: #1c1e22;
@@ -669,12 +670,13 @@ export const styles = css`
     height: 18px;
     font-size: 11.5px;
   }
+  /* Day headings sit on a slightly darker bar than the page, so each day starts clearly. */
   .pinned,
   .day-head {
     box-sizing: border-box;
     padding: 0 4px;
-    background: var(--bg);
-    border-bottom: 1px solid var(--line);
+    background: var(--day-bar);
+    border-bottom: 1px solid var(--border);
   }
   .dh-line {
     height: 35px;
