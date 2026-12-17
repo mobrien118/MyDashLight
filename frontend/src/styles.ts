@@ -3,7 +3,7 @@ import { css } from "lit";
 export const styles = css`
   :host {
     --bg: #f4f3ef;
-    --day-bar: #e8e6e0;
+    --day-bar: #ccc8be;
     --surface: #ffffff;
     --surface-2: #f9f8f5;
     --ink: #1c1e22;
@@ -676,7 +676,7 @@ export const styles = css`
     box-sizing: border-box;
     padding: 0 4px;
     background: var(--day-bar);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid rgba(28, 30, 34, 0.14);
   }
   .dh-line {
     height: 35px;
@@ -741,7 +741,7 @@ export const styles = css`
     font-size: 13px;
     line-height: 18px;
     font-weight: 600;
-    color: var(--muted);
+    color: var(--ink-2);
     white-space: nowrap;
   }
   .pinned .sub.warn,
