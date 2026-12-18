@@ -53,6 +53,36 @@ export class MyDashLightKeyboard extends LitElement {
     :host([hidden]) {
       display: none;
     }
+    /* The board went dark, so the keyboard does too. */
+    :host([dark]) {
+      background: #2a2e36;
+      border-top-color: #3d424b;
+      box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.4);
+    }
+    :host([dark]) button {
+      background: #3d4450;
+      color: #eceae5;
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+    }
+    :host([dark]) button:active,
+    :host([dark]) button[aria-pressed="true"] {
+      background: #555d6b;
+    }
+    :host([dark]) button.wide {
+      background: #323843;
+    }
+    :host([dark]) button.space {
+      color: #a3a9b2;
+    }
+    :host([dark]) button.done {
+      background: #eceae5;
+      color: #15181d;
+    }
+    :host([dark]) .top button {
+      background: transparent;
+      box-shadow: none;
+      color: #c9ccd1;
+    }
     .rows {
       display: grid;
       gap: 8px;

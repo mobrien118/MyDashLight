@@ -19,9 +19,9 @@ import logging
 from typing import Any, Final
 
 from homeassistant.const import ATTR_GPS_ACCURACY, ATTR_LATITUDE, ATTR_LONGITUDE, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.event import async_track_point_in_time
+from homeassistant.helpers.event import async_track_point_in_time, async_track_state_change_event
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
@@ -79,6 +79,19 @@ class Notifier:
         self._missing: list[MissingRide] = []
         self._timer: Callable[[], None] | None = None
         self._warned: set[str] = set()
+        self._late: dict[str, tuple[Going, Spot | None, list[Callable[[], None]]]] = {}
+        """Drives whose driver was still at the start when told it was time to go, by key, with
+        where the drive starts and what's watching for them to leave. The board shows these."""
+        self.on_late: Callable[[], None] | None = None
+        """Called when a drive starts or stops being late to leave."""
+
+    @property
+    def not_left(self) -> list[dict[str, Any]]:
+        """The drives whose driver hasn't left yet, past leave time and the arrive-early margin."""
+        return [
+            {"driver": g.driver, "date": g.day, "start": g.start}
+            for g, _start, _watch in sorted(self._late.values(), key=lambda v: v[0].leave)
+        ]
 
     @property
     def active(self) -> bool:
@@ -106,10 +119,22 @@ class Notifier:
         self._goings = {g.key: g for g in goings(days, DRIVERS, tracked, tz)} if located else {}
         ahead = timedelta(hours=self.settings.no_driver_hours)
         self._missing = missing_rides(days, dt_util.now(tz), tz, ahead) if self.settings.no_driver_alerts else []
+        for key, (g, _start, _watch) in list(self._late.items()):
+            now_g = self._goings.get(key)
+            if now_g is None or abs(now_g.leave - g.leave) >= MOVED_EARLIER:
+                self._unmark_late(key)
         self._check()
 
     @callback
     def async_stop(self) -> None:
+        self._stop_timer()
+        for _g, _start, watch in self._late.values():
+            for stop in watch:
+                stop()
+        self._late = {}
+
+    @callback
+    def _stop_timer(self) -> None:
         if self._timer is not None:
             self._timer()
             self._timer = None
@@ -139,7 +164,7 @@ class Notifier:
                     self._send(driver, title, message, f"{DOMAIN}-no-driver")
         upcoming = [r.at for r in self._reminders if r.at > now and not self._reminded(r)]
         upcoming += [g.leave + self.grace for g in self._goings.values() if g.leave + self.grace > now]
-        self.async_stop()
+        self._stop_timer()
         if upcoming:
             self._timer = async_track_point_in_time(self.hass, self._check, min(upcoming))
         self._forget_old(now)
@@ -187,6 +212,7 @@ class Notifier:
         if here:
             title, message = not_left(g, tz)
             self._send(g.driver, title, message, f"{DOMAIN}-{g.key}-going")
+            self._mark_late(g, start)
             return
         if here is None:
             return
@@ -214,6 +240,44 @@ class Notifier:
         if target is None or place is None or not off_course(pos, start, target):
             return None
         return await self.lookups.async_drive_from(pos.spot, g.to_loc, place, now)
+
+    @callback
+    def _mark_late(self, g: Going, start: Spot | None) -> None:
+        """Show the drive as not left yet until the driver's phone leaves the start, or it's
+        time to be there."""
+        if g.key in self._late or dt_util.now() >= g.due:
+            return
+        entity = self.settings.people.get(g.driver)
+        if entity is None:
+            return
+
+        @callback
+        def moved(_event: Event[EventStateChangedData]) -> None:
+            pos = self._position(g.driver)
+            if pos is not None and at_start(pos, start, g.from_loc == HOME) is False:
+                self._unmark_late(g.key)
+
+        @callback
+        def due(_now: datetime) -> None:
+            self._unmark_late(g.key)
+
+        watch = [
+            async_track_state_change_event(self.hass, [entity], moved),
+            async_track_point_in_time(self.hass, due, g.due),
+        ]
+        self._late[g.key] = (g, start, watch)
+        if self.on_late is not None:
+            self.on_late()
+
+    @callback
+    def _unmark_late(self, key: str) -> None:
+        late = self._late.pop(key, None)
+        if late is None:
+            return
+        for stop in late[2]:
+            stop()
+        if self.on_late is not None:
+            self.on_late()
 
     def _position(self, driver: str) -> Position | None:
         entity = self.settings.people.get(driver)

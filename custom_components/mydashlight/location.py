@@ -89,6 +89,9 @@ class Going:
     to_loc: str
     to_name: str
     via_home: bool
+    day: str = ""
+    """The plan day the drive is on, and its leave time in that day's minutes, as the board has them."""
+    start: int = 0
 
 
 def goings(
@@ -117,6 +120,8 @@ def goings(
                         to_loc=go["to"],
                         to_name=go["to_name"],
                         via_home=bool(go["via_home"]),
+                        day=day["date"],
+                        start=int(o["start"]),
                     )
                 )
     return out

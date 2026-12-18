@@ -282,3 +282,46 @@ async def test_own_trips(
     await at(hass, freezer, "2026-11-04T01:30:00+00:00")
     assert [c.data["title"] for c in phones["robin"]] == ["Leave at 7:45 PM: Game at City park"]
     assert [c.data["title"] for c in phones["sam"]] == ["Leave home at 7:45 PM with Robin"]
+
+
+async def test_board_shows_a_driver_who_has_not_left(
+    hass: HomeAssistant,
+    google: FakeGoogle,
+    routes: FakeRoutes,
+    phones: dict[str, list[ServiceCall]],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    robin_is(hass, "home", HOME)
+    entry = await load(hass)
+    coordinator = entry.runtime_data.coordinator
+    assert "not_left" not in coordinator.payload()
+
+    # 3:44: still home after "Time to go", so the board shows it too.
+    await at(hass, freezer, "2026-11-03T21:44:00+00:00")
+    assert coordinator.payload()["not_left"] == [{"driver": "mom", "date": "2026-11-03", "start": 939}]
+
+    # Robin's phone leaves home: the board stops showing it at once.
+    robin_is(hass, "not_home", ON_THE_WAY)
+    await hass.async_block_till_done()
+    assert "not_left" not in coordinator.payload()
+
+
+async def test_not_left_ends_when_it_is_time_to_be_there(
+    hass: HomeAssistant,
+    google: FakeGoogle,
+    routes: FakeRoutes,
+    phones: dict[str, list[ServiceCall]],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    robin_is(hass, "home", HOME)
+    entry = await load(hass)
+    coordinator = entry.runtime_data.coordinator
+    await at(hass, freezer, "2026-11-03T21:44:00+00:00")
+    assert coordinator.payload()["not_left"]
+    # A move that doesn't leave the start keeps it.
+    robin_is(hass, "home", HOME, accuracy=20)
+    await hass.async_block_till_done()
+    assert coordinator.payload()["not_left"]
+    # 4:00, Ava's due at piano: past saying "should have left".
+    await at(hass, freezer, "2026-11-03T22:00:30+00:00")
+    assert "not_left" not in coordinator.payload()

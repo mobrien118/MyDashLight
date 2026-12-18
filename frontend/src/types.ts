@@ -266,6 +266,8 @@ export interface Plan {
   who?: Record<string, { people: string[]; from_notes: boolean }>;
   /** Outside calendars, when any are set up (MyDashLight 0.30 and later). */
   outside?: Outside;
+  /** Drives whose driver's phone still shows them at the start, past time to go (0.35 and later). */
+  not_left?: { driver: string; date: string; start: number }[];
 }
 
 /** An outside calendar's event not on the family calendar yet (MyDashLight 0.30 and later). */
