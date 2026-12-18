@@ -133,6 +133,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: MyDashLightConfigEntry) 
     await coordinator.async_config_entry_first_refresh()
     notifier = Notifier(hass, settings.reminders, lookups)
     await notifier.async_load()
+    coordinator.not_left = lambda: notifier.not_left
+    # A driver who's late to leave, or leaves at last, shows on the board right away.
+    notifier.on_late = lambda: async_dispatcher_send(hass, SIGNAL_PLAN_UPDATED, entry)
     lock = asyncio.Lock()
     reminders = CalendarReminders(hass, api, lock, settings.reminders)
     lunch = LunchCoordinator(hass, entry, api, settings, lock, websession)

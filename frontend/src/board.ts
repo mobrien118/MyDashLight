@@ -148,6 +148,11 @@ const SHINE_MS = 1_800;
 
 // Renamed when Compact became the default, so every screen starts there once, then remembers.
 const MODE_KEY = "mydashlight.rides.view";
+const THEME_KEY = "mydashlight.theme";
+/** Light, dark, or whatever this device (or Home Assistant, in its sidebar) is set to. */
+type Theme = "light" | "dark" | "auto";
+const THEME_NEXT: Record<Theme, Theme> = { light: "dark", dark: "auto", auto: "light" };
+const THEME_NAME: Record<Theme, string> = { light: "Light", dark: "Dark", auto: "Follow this device" };
 /** Below this width the side panel becomes a sheet over the board. */
 const WIDE = 1100;
 /** What the side panel takes from the board: its width, the gap and the page's padding. */
@@ -227,6 +232,23 @@ function readMode(): Mode {
     return v === "timeline" ? "timeline" : "compact";
   } catch {
     return "compact";
+  }
+}
+
+function readTheme(): Theme {
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    return v === "dark" || v === "auto" ? v : "light";
+  } catch {
+    return "light";
+  }
+}
+
+function saveTheme(t: Theme): void {
+  try {
+    localStorage.setItem(THEME_KEY, t);
+  } catch {
+    // Private windows can refuse storage; the choice lasts until the page reloads.
   }
 }
 
@@ -370,6 +392,8 @@ export class MyDashLightBoard extends LitElement {
     error: { state: true },
     problemOpen: { state: true },
     mode: { state: true },
+    theme: { state: true },
+    hostDark: { attribute: false },
     sel: { state: true },
     sheet: { state: true },
     width: { state: true },
@@ -426,6 +450,12 @@ export class MyDashLightBoard extends LitElement {
   /** The problem line under the header is open to its full detail. */
   declare problemOpen: boolean;
   declare mode: Mode;
+  /** This screen's choice of colors. */
+  declare theme: Theme;
+  /** Home Assistant's own dark mode, when the board is in its sidebar; what "Follow" follows there. */
+  declare hostDark: boolean | undefined;
+  private systemDark = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+  private shownDark: boolean | null = null;
   declare sel: Target | null;
   declare sheet: boolean;
   declare width: number;
@@ -559,6 +589,8 @@ export class MyDashLightBoard extends LitElement {
     this.error = null;
     this.problemOpen = false;
     this.mode = this.urlView ?? readMode();
+    this.theme = readTheme();
+    this.hostDark = undefined;
     this.sel = null;
     this.sheet = false;
     this.width = 1600;
@@ -612,6 +644,8 @@ export class MyDashLightBoard extends LitElement {
     this.noteTip ??= new NoteTip(this, this.renderRoot as ShadowRoot);
     this.noteTip.connect();
     this.watchBackend();
+    this.systemDark?.addEventListener("change", this.applyTheme);
+    this.applyTheme();
   }
 
   override disconnectedCallback(): void {
@@ -631,10 +665,45 @@ export class MyDashLightBoard extends LitElement {
     this.removeEventListener("pointerdown", this.onActivity, { capture: true });
     this.removeEventListener("keydown", this.onKey);
     this.noteTip?.disconnect();
+    this.systemDark?.removeEventListener("change", this.applyTheme);
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("backend") && this.isConnected) this.watchBackend();
+    if (changed.has("theme") || changed.has("hostDark")) this.applyTheme();
+  }
+
+  /**
+   * Dark is one attribute on the board: the colors are all CSS variables, and the dark set
+   * swaps them, so nothing on the board is drawn again. The kitchen page hears about it too,
+   * for its keyboard and its edges.
+   */
+  private readonly applyTheme = (): void => {
+    const dark = this.theme === "dark" || (this.theme === "auto" && (this.hostDark ?? this.systemDark?.matches ?? false));
+    this.toggleAttribute("dark", dark);
+    if (dark === this.shownDark) return;
+    this.shownDark = dark;
+    this.dispatchEvent(new CustomEvent("mydashlight-theme", { detail: { dark }, bubbles: true, composed: true }));
+  };
+
+  private setTheme(t: Theme): void {
+    this.theme = t;
+    saveTheme(t);
+  }
+
+  /** Sun, moon, or a circle half filled: what the board is set to now. A tap moves on to the next. */
+  private renderThemeButton(): TemplateResult {
+    const next = THEME_NEXT[this.theme];
+    const hint = `Colors: ${THEME_NAME[this.theme]}. Tap for ${THEME_NAME[next].replace(/^F/, "f")}.`;
+    const icon =
+      this.theme === "light"
+        ? svg`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>`
+        : this.theme === "dark"
+          ? svg`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>`
+          : svg`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2.2"/><path fill="currentColor" d="M18.08 5.92A8.6 8.6 0 0 1 5.92 18.08z"/></svg>`;
+    return html`<div class="seg theme">
+      <button type="button" class="seg-btn" title=${hint} aria-label=${hint} @click=${() => this.setTheme(next)}>${icon}</button>
+    </div>`;
   }
 
   protected override firstUpdated(): void {
@@ -2171,6 +2240,7 @@ export class MyDashLightBoard extends LitElement {
             ${page("chores", "Chores", svg`<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M4 6.5l2 2 3.5-3.5M4 15.5l2 2 3.5-3.5M13 7h7M13 16h7"/></svg>`)}
             ${this.lunch === null ? nothing : page("lunch", "Lunch", svg`<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M6 8h12l-1 13H7L6 8zM9 8V6a3 3 0 0 1 6 0v2"/></svg>`)}
           </div>
+          ${this.renderThemeButton()}
         </div>
       </header>
       ${problem ? this.renderProblem(problem) : nothing}
@@ -2251,7 +2321,8 @@ export class MyDashLightBoard extends LitElement {
       </div>`;
     }
     let when: string;
-    if (next.ongoing) when = "On the road now";
+    if (next.late) when = `Should have left at ${clockAmPm(next.start)}`;
+    else if (next.ongoing) when = "On the road now";
     else if (next.ahead === 0) when = next.inMinutes < 180 ? `Next trip · in ${duration(next.inMinutes)}` : "Next trip · later today";
     else if (next.ahead === 1) when = "Next trip · tomorrow";
     else when = `Next trip · ${dayWithin(next.date, this.today().date)}`;
@@ -2269,7 +2340,7 @@ export class MyDashLightBoard extends LitElement {
             : nothing}
       </span>
     `;
-    const cls = `next ${next.ongoing ? "ongoing" : soon ? "soon" : ""}`;
+    const cls = `next ${next.late ? "late" : next.ongoing ? "ongoing" : soon ? "soon" : ""}`;
     return next.target
       ? html`<button type="button" class=${cls} @click=${() => this.open(next.target)}>${body}</button>`
       : html`<div class=${cls}>${body}</div>`;
@@ -2715,7 +2786,7 @@ export class MyDashLightBoard extends LitElement {
               html`<button
                 type="button"
                 class="stay ${x.cut ? "cut" : ""}"
-                style="left:${x.x}px;top:${x.y}px;width:${x.w}px;height:${x.h}px;border-color:${x.color.color};background:repeating-linear-gradient(135deg, rgba(${x.color.rgb},0.28) 0px, rgba(${x.color.rgb},0.28) 5px, #fff 5px, #fff 10px)"
+                style="left:${x.x}px;top:${x.y}px;width:${x.w}px;height:${x.h}px;border-color:${x.color.color};background:repeating-linear-gradient(135deg, rgba(${x.color.rgb},0.28) 0px, rgba(${x.color.rgb},0.28) 5px, var(--surface) 5px, var(--surface) 10px)"
                 @click=${() => this.open(x.target)}
               >
                 <span class="l1" style="color:${x.color.ink}">${x.l1}</span><span class="l2">${x.l2}</span>
@@ -3599,7 +3670,7 @@ export class MyDashLightBoard extends LitElement {
         </div>
         ${this.iconMore
           ? html`<emoji-picker
-              class="emoji-more"
+              class="emoji-more ${this.shownDark ? "dark" : "light"}"
               .dataSource=${EMOJI_DATA}
               @emoji-click=${(ev: CustomEvent<{ unicode?: string }>) => {
                 const u = ev.detail.unicode;

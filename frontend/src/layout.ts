@@ -424,9 +424,9 @@ export function ownerName(plan: Plan, e: PlanEvent): string {
 
 /** A parent's own event is drawn in the drivers' dark ink, not a kid's color. */
 export const OWN_COLOR: KidColor = {
-  color: DRIVER_DOT,
+  color: "var(--own)",
   rgb: DRIVER_RGB,
-  ink: DRIVER_DOT,
+  ink: "var(--own)",
 };
 
 /** The color for an event: its kid's, or the drivers' ink on a parent's own event. */
@@ -2685,6 +2685,8 @@ export interface NextUp {
   kids: KidColor[];
   warn: string | null;
   target: Target | null;
+  /** The driver's phone says they haven't left, past time to go. */
+  late: boolean;
 }
 
 /**
@@ -2694,8 +2696,9 @@ export interface NextUp {
 export function nextUp(plan: Plan, today: Today): NextUp | null {
   const colors = kidColors(plan);
   let best: NextUp | null = null;
-  // Leaving later today beats under way now, which beats a later day.
-  const rank = (x: NextUp): number => (x.ahead > 0 ? 2 : x.ongoing ? 1 : 0);
+  // A driver late to leave comes first. Then leaving later today beats under way now, which
+  // beats a later day.
+  const rank = (x: NextUp): number => (x.late ? -1 : x.ahead > 0 ? 2 : x.ongoing ? 1 : 0);
   for (const day of plan.days) {
     const ahead = daysBetween(today.date, day.date);
     if (ahead < 0) continue;
@@ -2718,6 +2721,7 @@ export function nextUp(plan: Plan, today: Today): NextUp | null {
           stop: (o.lines[0] ?? "").replace(/\s+/g, " ").trim(),
           kids: o.kids.map((k) => colors.get(k) ?? kidColor(0)),
           warn: o.warn,
+          late: !!plan.not_left?.some((l) => l.driver === d && l.date === day.date && l.start === o.start),
           target:
             o.target && day.events.some((e) => e.id === o.target)
               ? { day: day.date, event: o.target }

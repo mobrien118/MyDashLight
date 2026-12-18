@@ -30,6 +30,21 @@ and opens Timeline; in Timeline it says **Condense**, with arrows pointing toget
 
 A **Rides | Chores | Lunch** switch at the top flips between this board, the [chores board](chores.md#chores-on-the-board) and the [Lunch tab](lunch.md).
 
+The button just right of it picks the colors, and shows which it's on: a **sun** for light, a
+**moon** for dark, or a **circle half filled** to follow the device. Each tap moves to the next one.
+Each screen keeps its own choice, so the kitchen can be dark while a phone stays light. Following
+the device means Home Assistant's own light or dark setting in its sidebar, and the phone's or
+computer's setting anywhere else. A kitchen Raspberry Pi has no dark setting of its own, so pick
+the moon there to have it dark.
+
+![The board in dark](images/rides-compact-dark.png)
+
+The next trip at the top keeps its dark banner in both. Its left edge is grey while the trip is
+more than half an hour off, then the whole banner warms to orange. Once it's time to leave it turns
+green, or red ("Should have left at 3:30 PM") when the driver's phone still shows them at the start
+after the arrive-early margin (see [where the driver is](reminders.md)). It goes back as soon as
+their phone leaves.
+
 ## Moving through the days
 
 The board shows today and the 13 days after it. Under the last day it says where it ends ("That's

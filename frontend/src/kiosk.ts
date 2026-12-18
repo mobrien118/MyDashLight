@@ -126,6 +126,15 @@ function signedOut(): void {
 
 const options = pageOptions(location.search);
 const keyboard = document.querySelector("mydashlight-keyboard");
+// The board picks light or dark; the page's edges and the keyboard follow it.
+function showDark(dark: boolean): void {
+  keyboard?.toggleAttribute("dark", dark);
+  document.documentElement.style.colorScheme = dark ? "dark" : "light";
+  document.body.style.background = dark ? "#121418" : "";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#121418" : "#f4f3ef");
+}
+document.addEventListener("mydashlight-theme", (ev) => showDark((ev as CustomEvent<{ dark: boolean }>).detail.dark));
+showDark(!!document.querySelector("mydashlight-board")?.hasAttribute("dark"));
 if (keyboard && options.keyboard !== false) useKeyboard(keyboard);
 if (options.cursor !== "show") autoHideCursor();
 

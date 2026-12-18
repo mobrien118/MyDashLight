@@ -24,6 +24,53 @@ export const styles = css`
     --night-2: #2c323c;
     --shadow:
       0 1px 2px rgba(28, 30, 34, 0.06), 0 2px 8px rgba(28, 30, 34, 0.06);
+    /* Everything below is a color the board uses, so the dark set further down can swap it. */
+    --surface-rgb: 255, 255, 255;
+    --shade-rgb: 28, 30, 34;
+    --hover: rgba(28, 30, 34, 0.05);
+    --press: rgba(28, 30, 34, 0.1);
+    --focus: #2d5fc4;
+    --seg-on: var(--surface);
+    --glass: rgba(255, 255, 255, 0.72);
+    --rail-bg: rgba(255, 255, 255, 0.96);
+    --bar-line: rgba(28, 30, 34, 0.14);
+    --sep: #d6d3cb;
+    --ink-3: #4a5059;
+    --tag-bg: var(--night);
+    --tag-ink: #fff;
+    --on-ink: #fff;
+    --on-ink-line: rgba(255, 255, 255, 0.5);
+    --busy-rgb: 90, 96, 105;
+    --window-rgb: 35, 39, 46;
+    --warn-bg: #fff8e8;
+    --warn-line: #ebcb7e;
+    --warn-text: #5c3d00;
+    --warn-dash: #c9a24d;
+    --warn-chip: #fff6e0;
+    --warn-chip-hover: #ffeec2;
+    --bad-bg: #fdf1f0;
+    --bad-line: #f0c2be;
+    --ok-bg: #ecf6ef;
+    --ok-line: #b9dcc4;
+    --info-bg: #f6f7f9;
+    --info-line: #e1e4e8;
+    --pick-bg: #e8eefb;
+    --streak: #b54708;
+    --today-ink: #c26a00;
+    --gold-ink: #7a4b00;
+    --hero-top: #fffaf0;
+    --bonus-bg: #fffdf5;
+    /* A parent's own events, and each kid's text color (colors.ts). */
+    --own: #23272e;
+    --own-dot: #23272e;
+    --own-rgb: 35, 39, 46;
+    --kid-ink-0: #0b5e55;
+    --kid-ink-1: #1e4594;
+    --kid-ink-2: #8a2a66;
+    --kid-ink-3: #7f4100;
+    --kid-ink-4: #4c3590;
+    --kid-ink-5: #2c5916;
+    color-scheme: light;
     display: block;
     height: 100%;
     background: var(--bg);
@@ -38,6 +85,75 @@ export const styles = css`
     font-variant-numeric: tabular-nums;
     -webkit-tap-highlight-color: transparent;
     box-sizing: border-box;
+  }
+  /* Dark: the same names, darker page, lighter text. The date bars turn lighter than the page. */
+  :host([dark]) {
+    --bg: #121418;
+    --surface: #1c1f25;
+    --surface-2: #22262d;
+    --surface-rgb: 28, 31, 37;
+    --ink: #eceae5;
+    --ink-2: #c9ccd1;
+    --ink-3: #b4bac3;
+    --muted: #a3a9b2;
+    --faint: #8d939c;
+    --line: #2c3038;
+    --line-2: #252930;
+    --control: #262a31;
+    --border: #3d424b;
+    --dark: #3a414c;
+    --bad: #e5484d;
+    --bad-ink: #ff8a80;
+    --warn-ink: #f0b545;
+    --ok: #5fcf8a;
+    --now: #ff5a5f;
+    --night: #2b313b;
+    --night-2: #3d4450;
+    --day-bar: #2f343c;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.3);
+    --shade-rgb: 236, 234, 229;
+    --hover: rgba(255, 255, 255, 0.06);
+    --press: rgba(255, 255, 255, 0.12);
+    --focus: #7aa2ff;
+    --seg-on: #3d4450;
+    --glass: rgba(28, 31, 37, 0.72);
+    --rail-bg: rgba(28, 31, 37, 0.96);
+    --bar-line: rgba(255, 255, 255, 0.08);
+    --sep: #3d424b;
+    --tag-bg: #e8e6e0;
+    --tag-ink: #15181d;
+    --on-ink: #15181d;
+    --on-ink-line: rgba(21, 24, 29, 0.4);
+    --busy-rgb: 200, 205, 212;
+    --window-rgb: 255, 255, 255;
+    --warn-bg: #2e2714;
+    --warn-line: #6b5622;
+    --warn-text: #f3d58a;
+    --warn-dash: #8a7032;
+    --warn-chip: #3a3018;
+    --warn-chip-hover: #4a3c1c;
+    --bad-bg: #2e1c1c;
+    --bad-line: #6e3632;
+    --ok-bg: #16301f;
+    --ok-line: #2f5e3d;
+    --info-bg: #22262d;
+    --info-line: #353b45;
+    --pick-bg: #22304d;
+    --streak: #ff9a5c;
+    --today-ink: #ffb35c;
+    --gold-ink: #f3c969;
+    --hero-top: #2a2618;
+    --bonus-bg: #23221c;
+    --own: #aab0b9;
+    --own-dot: #4a525f;
+    --own-rgb: 170, 176, 185;
+    --kid-ink-0: #5fd4c4;
+    --kid-ink-1: #8fb0ff;
+    --kid-ink-2: #f08fcf;
+    --kid-ink-3: #ffb066;
+    --kid-ink-4: #b9a3ff;
+    --kid-ink-5: #93d46b;
+    color-scheme: dark;
   }
   *,
   *::before,
@@ -55,7 +171,7 @@ export const styles = css`
   }
   button:focus-visible,
   input:focus-visible {
-    outline: 3px solid #2d5fc4;
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
 
@@ -227,6 +343,24 @@ export const styles = css`
   }
   .next.soon::before {
     background: #f5a524;
+  }
+  /* Inside half an hour the whole banner warms up a little, not just its edge. */
+  .next.soon {
+    background:
+      linear-gradient(160deg, rgba(245, 165, 36, 0.24), rgba(245, 165, 36, 0.1)),
+      linear-gradient(160deg, var(--night-2), var(--night));
+  }
+  /* The driver's phone says they haven't left, past time to go. */
+  .next.late::before {
+    background: #e5484d;
+  }
+  .next.late {
+    background:
+      linear-gradient(160deg, rgba(229, 72, 77, 0.34), rgba(229, 72, 77, 0.16)),
+      linear-gradient(160deg, var(--night-2), var(--night));
+  }
+  .next.late .next-eyebrow {
+    color: #ff9c94;
   }
   .next.ongoing::before {
     background: #3ecf8e;
@@ -428,8 +562,14 @@ export const styles = css`
     font-size: 12px;
     line-height: 16px;
   }
+  /* Light, dark, or whatever this device is set to: one button that shows which. */
+  .seg.theme .seg-btn {
+    min-width: 44px;
+    padding: 0 11px;
+    justify-content: center;
+  }
   .seg-btn[aria-pressed="true"] {
-    background: var(--surface);
+    background: var(--seg-on);
     color: var(--ink);
     box-shadow: 0 1px 3px rgba(28, 30, 34, 0.16);
   }
@@ -479,9 +619,9 @@ export const styles = css`
     flex: none;
     padding: 10px 14px;
     border-radius: 10px;
-    background: #fff8e8;
-    border: 1px solid #ebcb7e;
-    color: #5c3d00;
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-line);
+    color: var(--warn-text);
     font-size: 14px;
   }
 
@@ -676,7 +816,7 @@ export const styles = css`
     box-sizing: border-box;
     padding: 0 4px;
     background: var(--day-bar);
-    border-bottom: 1px solid rgba(28, 30, 34, 0.14);
+    border-bottom: 1px solid var(--bar-line);
   }
   .dh-line {
     height: 35px;
@@ -711,10 +851,10 @@ export const styles = css`
     color: inherit;
   }
   .dh-jump:hover {
-    background: rgba(28, 30, 34, 0.05);
+    background: var(--hover);
   }
   .dh-jump:active {
-    background: rgba(28, 30, 34, 0.1);
+    background: var(--press);
   }
   .pinned .label,
   .day-head .label {
@@ -726,8 +866,8 @@ export const styles = css`
   .tag {
     padding: 2px 9px;
     border-radius: 10px;
-    background: var(--night);
-    color: #fff;
+    background: var(--tag-bg);
+    color: var(--tag-ink);
     font-size: 12px;
     line-height: 16px;
     font-weight: 700;
@@ -768,7 +908,7 @@ export const styles = css`
   .sep {
     top: 0;
     width: 1px;
-    background: #d6d3cb;
+    background: var(--sep);
   }
   /* All-day events up on the date line, while the layout found room for them. */
   .dh-chips {
@@ -820,7 +960,7 @@ export const styles = css`
   .strip-chip.warn {
     border: 1px dashed var(--warn-ink);
     border-left: 4px solid var(--warn-ink);
-    background: #fff6e0;
+    background: var(--warn-chip);
   }
   .strip-chip.warn .strip-note {
     color: var(--warn-ink);
@@ -836,7 +976,7 @@ export const styles = css`
   }
   button.strip-chip.pick:hover,
   button.strip-chip.pick:focus-visible {
-    background: #ffeec2;
+    background: var(--warn-chip-hover);
   }
   button.strip-chip.pick::after {
     content: "›";
@@ -855,7 +995,7 @@ export const styles = css`
   /* Over days at an address: tap it to say who's staying there. */
   button.strip-chip.maybe:hover,
   button.strip-chip.maybe:focus-visible {
-    background: rgba(0, 0, 0, 0.05);
+    background: var(--hover);
   }
   button.strip-chip.maybe::after {
     content: "›";
@@ -870,7 +1010,7 @@ export const styles = css`
   .strip-chip.outside {
     border: 1px dashed rgba(var(--rgb), 0.6);
     border-left: 1px dashed rgba(var(--rgb), 0.6);
-    background: rgba(255, 255, 255, 0.72);
+    background: var(--glass);
     color: var(--muted);
   }
   .strip-chip.outside.plain {
@@ -881,7 +1021,7 @@ export const styles = css`
   }
   button.strip-chip.outside:hover,
   button.strip-chip.outside:focus-visible {
-    background: rgba(0, 0, 0, 0.04);
+    background: var(--hover);
   }
   button.strip-chip.hotel::after {
     content: "›";
@@ -1006,7 +1146,7 @@ export const styles = css`
   }
   .fold-edge {
     fill: none;
-    stroke: #cfccc4;
+    stroke: var(--border);
     stroke-width: 1.5;
     stroke-linejoin: round;
   }
@@ -1041,10 +1181,10 @@ export const styles = css`
     border-radius: 10px;
     background: repeating-linear-gradient(
       135deg,
-      rgba(90, 96, 105, 0.16) 0px,
-      rgba(90, 96, 105, 0.16) 6px,
-      rgba(90, 96, 105, 0.05) 6px,
-      rgba(90, 96, 105, 0.05) 12px
+      rgba(var(--busy-rgb), 0.16) 0px,
+      rgba(var(--busy-rgb), 0.16) 6px,
+      rgba(var(--busy-rgb), 0.05) 6px,
+      rgba(var(--busy-rgb), 0.05) 12px
     );
   }
   .busy span {
@@ -1054,15 +1194,15 @@ export const styles = css`
     font-size: 12px;
     line-height: 16px;
     font-weight: 600;
-    color: #4a5059;
+    color: var(--ink-3);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .window {
-    border: 1.5px dashed rgba(35, 39, 46, 0.22);
+    border: 1.5px dashed rgba(var(--window-rgb), 0.22);
     border-radius: 10px;
-    background: rgba(35, 39, 46, 0.035);
+    background: rgba(var(--window-rgb), 0.035);
   }
   .window span {
     position: absolute;
@@ -1072,7 +1212,7 @@ export const styles = css`
     font-size: 12px;
     line-height: 16px;
     font-weight: 600;
-    color: #6a707a;
+    color: var(--faint);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1196,7 +1336,7 @@ export const styles = css`
   /* An outside calendar's event not on the family calendar: dashed and grey, with no rides, until
      someone adds it. */
   .card.outside {
-    background: rgba(255, 255, 255, 0.72);
+    background: var(--glass);
     border: 1.5px dashed;
     box-shadow: none;
   }
@@ -1256,7 +1396,7 @@ export const styles = css`
   .ride .l2 {
     font-size: 11.5px;
     line-height: 15px;
-    color: #4a5059;
+    color: var(--ink-3);
     overflow: hidden;
     flex: none;
     display: -webkit-box;
@@ -1276,7 +1416,7 @@ export const styles = css`
   }
   .stay .l1,
   .stay .l2 {
-    background: #fff;
+    background: var(--surface);
     padding: 0 3px;
     border-radius: 3px;
     max-width: 100%;
@@ -1642,8 +1782,8 @@ export const styles = css`
     align-items: flex-start;
     padding: 14px;
     border-radius: 14px;
-    background: #ecf6ef;
-    border: 1px solid #b9dcc4;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-line);
     font-size: 14px;
     line-height: 20px;
     color: var(--ink-2);
@@ -1665,8 +1805,8 @@ export const styles = css`
     justify-content: center;
   }
   .issue {
-    border: 1px solid #f0c2be;
-    background: #fdf1f0;
+    border: 1px solid var(--bad-line);
+    background: var(--bad-bg);
     border-radius: 12px;
     padding: 14px;
     display: flex;
@@ -1674,12 +1814,12 @@ export const styles = css`
     gap: 10px;
   }
   .issue.unassigned {
-    border-color: #ebcb7e;
-    background: #fff8e8;
+    border-color: var(--warn-line);
+    background: var(--warn-bg);
   }
   .issue.heads_up {
-    border-color: #e1e4e8;
-    background: #f6f7f9;
+    border-color: var(--info-line);
+    background: var(--info-bg);
   }
   .issue-main {
     display: flex;
@@ -1723,7 +1863,7 @@ export const styles = css`
   }
   button.issue-title {
     text-decoration: underline;
-    text-decoration-color: rgba(28, 30, 34, 0.25);
+    text-decoration-color: rgba(var(--shade-rgb), 0.25);
     text-underline-offset: 3px;
   }
   .issue-body {
@@ -1740,7 +1880,7 @@ export const styles = css`
     font-weight: 700;
     color: var(--ink);
     text-decoration: underline;
-    text-decoration-color: rgba(28, 30, 34, 0.35);
+    text-decoration-color: rgba(var(--shade-rgb), 0.35);
     text-underline-offset: 2px;
     cursor: pointer;
   }
@@ -1756,7 +1896,7 @@ export const styles = css`
     padding: 7px 12px;
     border-radius: 10px;
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     display: flex;
     flex-direction: column;
     gap: 1px;
@@ -1780,7 +1920,7 @@ export const styles = css`
     flex-direction: column;
     gap: 8px;
     padding-top: 14px;
-    border-top: 1px solid #eceae5;
+    border-top: 1px solid var(--line);
   }
   .legend > span {
     display: flex;
@@ -1800,7 +1940,7 @@ export const styles = css`
   }
   .ride-sw {
     border: 1.5px solid var(--dark);
-    background: #fff;
+    background: var(--surface);
   }
   .band-sw {
     border-radius: 0;
@@ -1814,8 +1954,8 @@ export const styles = css`
       135deg,
       rgba(18, 135, 122, 0.35) 0px,
       rgba(18, 135, 122, 0.35) 4px,
-      #fff 4px,
-      #fff 8px
+      var(--surface) 4px,
+      var(--surface) 8px
     );
   }
   .busy-sw {
@@ -1861,7 +2001,7 @@ export const styles = css`
     padding: 0 16px;
     border-radius: 10px;
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     font-size: 14px;
     font-weight: 600;
     flex: none;
@@ -1869,7 +2009,7 @@ export const styles = css`
   .btn.dark {
     border-color: var(--ink);
     background: var(--ink);
-    color: #fff;
+    color: var(--on-ink);
   }
   .saving {
     margin: 0;
@@ -1925,7 +2065,7 @@ export const styles = css`
     padding: 0 8px;
     border-radius: 10px;
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     font-size: 14px;
     font-weight: 600;
   }
@@ -1936,7 +2076,7 @@ export const styles = css`
   .chip[aria-pressed="true"] {
     background: var(--ink);
     border-color: var(--ink);
-    color: #fff;
+    color: var(--on-ink);
   }
   .choice:disabled:not([aria-pressed="true"]),
   .chip:disabled:not([aria-pressed="true"]),
@@ -1953,7 +2093,7 @@ export const styles = css`
     padding: 0 12px;
     border-radius: 18px;
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     font-size: 13px;
     font-weight: 600;
   }
@@ -1984,7 +2124,7 @@ export const styles = css`
     padding: 0 12px;
     border-radius: 10px;
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     font: inherit;
     font-size: 14px;
     color: var(--ink);
@@ -2016,7 +2156,7 @@ export const styles = css`
     height: 44px;
     border-radius: 10px;
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     font-size: 20px;
     font-weight: 600;
   }
@@ -2070,7 +2210,7 @@ export const styles = css`
     padding: 12px 16px;
     border-radius: 12px;
     background: var(--ink);
-    color: #fff;
+    color: var(--on-ink);
     font-size: 14px;
     line-height: 20px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
@@ -2083,10 +2223,10 @@ export const styles = css`
     flex: none;
     min-height: 36px;
     padding: 0 12px;
-    border: 1px solid rgba(255, 255, 255, 0.5);
+    border: 1px solid var(--on-ink-line);
     border-radius: 18px;
     background: transparent;
-    color: #fff;
+    color: var(--on-ink);
     font-weight: 700;
   }
   /* The bubble with an event's notes. It never takes the pointer, so it can't flicker under it. */
@@ -2104,7 +2244,7 @@ export const styles = css`
     padding: 10px 13px;
     border-radius: 10px;
     background: var(--ink);
-    color: #fff;
+    color: var(--on-ink);
     font-size: 13.5px;
     line-height: 19px;
     font-weight: 500;
@@ -2302,8 +2442,8 @@ export const styles = css`
     background: rgba(var(--rgb), 0.16);
   }
   .chore.overdue {
-    border-color: #f0c2be;
-    background: #fdf1f0;
+    border-color: var(--bad-line);
+    background: var(--bad-bg);
   }
   .chore.done {
     background: var(--surface-2);
@@ -2358,7 +2498,7 @@ export const styles = css`
   .chore.done .chore-title {
     color: var(--muted);
     text-decoration: line-through;
-    text-decoration-color: rgba(28, 30, 34, 0.35);
+    text-decoration-color: rgba(var(--shade-rgb), 0.35);
   }
   .chore.later .chore-title {
     color: var(--ink-2);
@@ -2435,7 +2575,7 @@ export const styles = css`
     font-size: 13px;
     line-height: 18px;
     font-weight: 700;
-    color: #b54708;
+    color: var(--streak);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
@@ -2569,7 +2709,7 @@ export const styles = css`
     flex-direction: column;
     gap: 22px;
     padding: 26px 30px;
-    background: linear-gradient(180deg, #fffaf0 0%, #fff 55%);
+    background: linear-gradient(180deg, var(--hero-top) 0%, var(--surface) 55%);
   }
   .rc-crown {
     display: flex;
@@ -2587,7 +2727,7 @@ export const styles = css`
     height: 84px;
     font-size: 38px;
     box-shadow:
-      0 0 0 4px #fff,
+      0 0 0 4px var(--surface),
       0 0 0 7px #f2c94c;
   }
   .rc-crown-av .avatar.big + .avatar.big {
@@ -2604,7 +2744,7 @@ export const styles = css`
     font-size: 38px;
     line-height: 1.1;
     font-weight: 800;
-    color: #7a4b00;
+    color: var(--gold-ink);
   }
   .rc-winner small {
     display: block;
@@ -2705,7 +2845,7 @@ export const styles = css`
     color: var(--faint);
   }
   .rc-week.bonus {
-    background: #fffdf5;
+    background: var(--bonus-bg);
     border: 1.5px dashed #e0c36a;
     box-shadow: none;
   }
@@ -2850,7 +2990,7 @@ export const styles = css`
     position: relative;
     overflow: visible;
     box-shadow:
-      0 0 0 2px #fff,
+      0 0 0 2px var(--surface),
       0 0 0 4px #e0a91c,
       0 0 10px rgba(224, 169, 28, 0.55);
   }
@@ -2994,12 +3134,12 @@ export const styles = css`
     gap: 8px;
     padding: 12px;
     border-radius: 16px;
-    background: #fff8e8;
-    border: 1px solid #ebcb7e;
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-line);
   }
   .setup-head {
     margin: 0 4px;
-    color: #5c3d00;
+    color: var(--warn-text);
   }
   .setup-list,
   .tmpl-list {
@@ -3062,7 +3202,7 @@ export const styles = css`
     color: var(--ink);
   }
   .tmpl.needs {
-    border: 1px dashed #c9a24d;
+    border: 1px dashed var(--warn-dash);
     box-shadow: none;
   }
   .tmpl.paused {
@@ -3133,14 +3273,14 @@ export const styles = css`
     padding: 10px 12px;
     border-radius: 10px;
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     font: inherit;
     font-size: 16px;
     color: var(--ink);
     resize: vertical;
   }
   .text-input:focus {
-    outline: 3px solid #2d5fc4;
+    outline: 3px solid var(--focus);
     outline-offset: 1px;
   }
   textarea.text-input {
@@ -3158,7 +3298,7 @@ export const styles = css`
     font-size: 22px;
   }
   .icon-chips .chip[aria-pressed="true"] {
-    background: #e8eefb;
+    background: var(--pick-bg);
     border: 2px solid var(--ink);
     color: var(--ink);
   }
@@ -3172,7 +3312,7 @@ export const styles = css`
     height: 360px;
     margin-top: 8px;
     --border-radius: 12px;
-    --border-color: var(--line, #e3e5e8);
+    --border-color: var(--line);
     --emoji-size: 1.5rem;
     --num-columns: 7;
   }
@@ -3197,7 +3337,7 @@ export const styles = css`
     padding: 0 16px 0 6px;
     border-radius: 24px;
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -3251,7 +3391,7 @@ export const styles = css`
     color: #fff;
   }
   .field-sub .who-chip[aria-pressed="true"] .avatar {
-    background: #fff;
+    background: var(--surface);
     color: var(--c);
   }
   /* Riders: the same colored chips as everywhere else, a size down to fit the driver box. */
@@ -3292,7 +3432,7 @@ export const styles = css`
     padding: 0 10px;
     border: 1px solid var(--border);
     border-radius: 14px;
-    background: #fff;
+    background: var(--surface);
     color: var(--ink);
     font: inherit;
     font-size: 12px;
@@ -3310,7 +3450,7 @@ export const styles = css`
     padding: 12px 20px 20px;
     background: linear-gradient(
       to bottom,
-      rgba(255, 255, 255, 0),
+      rgba(var(--surface-rgb), 0),
       var(--surface) 12px
     );
   }
@@ -3332,14 +3472,14 @@ export const styles = css`
   .chip.remove {
     align-self: flex-start;
     color: var(--bad-ink);
-    border-color: #f0c2be;
+    border-color: var(--bad-line);
   }
   .done-by {
     min-height: 56px;
     padding: 0 16px 0 8px;
     border-radius: 14px;
     border: 1px solid var(--border);
-    background: #fff;
+    background: var(--surface);
     display: flex;
     align-items: center;
     gap: 12px;
@@ -3695,11 +3835,11 @@ export const styles = css`
     width: 6px;
     height: 56px;
     border-radius: 3px;
-    background: rgba(28, 30, 34, 0.24);
+    background: rgba(var(--shade-rgb), 0.24);
   }
   .rail-tab:hover span,
   .rail-tab:active span {
-    background: rgba(28, 30, 34, 0.45);
+    background: rgba(var(--shade-rgb), 0.45);
   }
   .rail-wrap.out .rail-tab {
     opacity: 0;
@@ -3716,7 +3856,7 @@ export const styles = css`
     gap: 4px;
     padding: 6px;
     border-radius: 18px;
-    background: rgba(255, 255, 255, 0.96);
+    background: var(--rail-bg);
     border: 1px solid var(--line);
     box-shadow:
       0 10px 30px rgba(28, 30, 34, 0.18),
@@ -3768,7 +3908,7 @@ export const styles = css`
     color: var(--muted);
   }
   .rail-day.today .rd-wd {
-    color: #c26a00;
+    color: var(--today-ink);
   }
   .rail-day.here .rd-wd {
     color: #c9ced6;

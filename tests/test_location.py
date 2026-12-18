@@ -40,6 +40,8 @@ def going() -> Going:
         to_loc="piano",
         to_name="Piano studio",
         via_home=False,
+        day="2026-11-03",
+        start=938,
     )
 
 

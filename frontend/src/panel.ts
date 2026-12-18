@@ -11,6 +11,7 @@ interface Hass {
   connection: HassConnection;
   dockedSidebar?: "docked" | "always_hidden" | "auto";
   user?: { name: string; is_admin: boolean };
+  themes?: { darkMode?: boolean };
 }
 
 class MyDashLightPanel extends LitElement {
@@ -75,7 +76,7 @@ class MyDashLightPanel extends LitElement {
 
   override render(): TemplateResult {
     const menu = this.narrow || this.hass?.dockedSidebar === "always_hidden";
-    return html`<mydashlight-board .backend=${this.backend} ?show-menu=${menu}></mydashlight-board>
+    return html`<mydashlight-board .backend=${this.backend} .hostDark=${this.hass?.themes?.darkMode} ?show-menu=${menu}></mydashlight-board>
       ${this.pairing !== null
         ? html`<mydashlight-pair-approve
             .connection=${this.hass?.connection ?? null}

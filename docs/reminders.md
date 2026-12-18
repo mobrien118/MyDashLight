@@ -23,10 +23,11 @@ the Home Assistant app adds for each phone. Anyone left on **No reminders** gets
   ride, or whatever **Warn about rides with no driver this far ahead** says.
 - **Is the driver on their way?** Pick each parent's person under **Where the first parent is**
   and **Where the second parent is**, and their phone's location (from the Home Assistant app) is
-  checked for the drives they're on. Only the driver is told, never the other parent.
+  checked for the drives they're on. Only the driver's phone is told, never the other parent's.
   - At the leave reminder, a driver who isn't at the drive's starting point, and is farther from the
     first stop than it, gets a reminder that says when to leave from where they really are.
-  - Five minutes after leave time, a driver still at the starting point gets "Time to go". One who
+  - Five minutes after leave time, a driver still at the starting point gets "Time to go", and the
+    next-trip banner on the board turns red until their phone leaves. One who
     has left but is farther from the first stop than the starting point is told if they'll now be
     late.
   - Distances are straight lines on the map, so they cost nothing. A drive time from where the

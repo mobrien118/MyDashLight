@@ -3,6 +3,7 @@ shows more)."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 import logging
@@ -93,6 +94,8 @@ class MyDashLightCoordinator(DataUpdateCoordinator[PlanData]):
         self.lookups = lookups
         self._unavailable: set[str] = set()
         self.outside: OutsideCoordinator | None = None
+        self.not_left: Callable[[], list[dict[str, Any]]] | None = None
+        """The drives whose driver hasn't left yet (see :class:`~.alerts.Notifier`)."""
         """The outside calendars, which go out with the plan."""
         self._saved: dict[tuple[str, str], tuple[EventNotes, float]] = {}
         """Notes this saved lately, by calendar and event id, with when (monotonic seconds)."""
@@ -224,6 +227,9 @@ class MyDashLightCoordinator(DataUpdateCoordinator[PlanData]):
         # the ones that were (MyDashLight 0.30 and later). Left out when none are set up.
         if self.outside is not None and (outside := self.outside.payload()) is not None:
             out["outside"] = outside
+        # Drives whose driver's phone still shows them at the start, past time to go.
+        if self.not_left is not None and (late := self.not_left()):
+            out["not_left"] = late
         error = None if self.last_update_success or self.last_exception is None else str(self.last_exception)
         out["status"] = {"ok": self.last_update_success, "error": error}
         return out
