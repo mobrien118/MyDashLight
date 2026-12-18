@@ -139,7 +139,7 @@ var ba=Object.defineProperty;var ms=(s,n)=>()=>(s&&(n=s(s=0)),n);var va=(s,n)=>{
 `):null}function Ee(s){return s.slice(0,7)}var El=new Intl.DateTimeFormat("en-US",{month:"long",year:"numeric",timeZone:"UTC"});function Qn(s){let[n,e]=s.split("-").map(Number);return El.format(new Date(Date.UTC(n,e-1,1)))}function ci(s,n=1){let[e,t]=s.split("-").map(Number);return new Date(Date.UTC(e,t-1+n,1)).toISOString().slice(0,7)}function gr(s){let n=[];for(let e=Ee(s.first);e<=Ee(s.last);e=ci(e))n.push(e);return n}function mr(s,n,e,t=new Map){let o=`${e}-01`,i=Ot(o,-Jn(o)),r=[];for(;Ee(i)<=e;){let a=[];for(let l=0;l<5;l++){let c=Ot(i,l),h=Ee(c)!==e,u=h?null:ur(n,c),m=h?null:cn(n,c,t);a.push({date:c,day:Number(c.slice(8)),outside:h,off:u?u.title:null,lunch:m?.lunch??null,picked:m?.picked??!1,menu:h?null:zt(n,c)?.dish??null,sides:h?null:_l(zt(n,c)?.details??""),past:c<s.today,today:c===s.today})}a.some(l=>!l.outside)&&r.push(a),i=Ot(i,7)}return r}function br(s){return s.replace(/no[\s-]+school/i,"").replace(/^[\s:–—\-()]+|[\s()]+$/g,"")||"No school"}function vr(s,n=!1){let e=0,t=0;for(let o of s.flat())o.outside||o.past&&!n||!o.lunch||(o.lunch==="bring"?e++:t++);return{bring:e,buy:t}}function yr(s,n,e,t=new Map){let o=e<780?0:1;for(let i=o;i<8;i++){let r=Ot(n,i),a=cn(s,r,t);if(!a)continue;let l=Me(n,r);return{lunch:a.lunch,when:l===0?"today":l===1?"tomorrow":J(r),date:r,menu:zt(s,r)?.dish??null}}return null}var Cl={timeline:"timeline",full:"timeline",compact:"compact"};function pn(s){let n=new URLSearchParams(s),e={},t=Cl[(n.get("view")??"").trim().toLowerCase()];t&&(e.view=t),["off","no","false","0"].includes((n.get("keyboard")??"").trim().toLowerCase())&&(e.keyboard=!1),(n.get("cursor")??"").trim().toLowerCase()==="show"&&(e.cursor="show");let o=(n.get("page")??"").trim().toLowerCase();return(o==="rides"||o==="chores"||o==="lunch")&&(e.page=o),["show","yes","on","true","1"].includes((n.get("past")??"").trim().toLowerCase())&&(e.past="show"),["off","no","false","0","hide"].includes((n.get("daypicker")??"").trim().toLowerCase())&&(e.daypicker=!1),e}function pi(s,n=0){return s==null||!Number.isFinite(s)?n:s}function Pl(s,n){let e=n.takes!=null&&n.planned!=null?n.planned+n.takes:n.end;if(n.attending===!1)return n.end;for(let t of s.rides)t.serves.includes(n.id)&&t.end!=null&&(e=Math.max(e,t.end));for(let t of Object.values(s.drivers))for(let o of t.segments)o.type==="home"||o.end==null||(o.serves===n.id||o.event===n.id)&&(e=Math.max(e,o.end));return e}function Sl(s,n){let e=[],t=[],o=()=>{let i=t[t.length-1];i&&pi(i.end)>n&&e.push(...t),t=[]};for(let i of s){if(i.start==null||i.end==null)continue;if(i.type==="home"||i.type==="stay"){o(),i.end>n&&e.push(i);continue}let r=t[t.length-1];r&&r.end!==i.start&&o(),t.push(i)}return o(),e}function Al(s,n){let e=new Set(s.events.filter(i=>Pl(s,i)<=n).map(i=>i.id)),t=i=>pi(s.rides[i??-1]?.end,-1)<=n,o=i=>i.type==="act"?e.has(i.event??""):t(i.ride);return{...s,events:s.events.filter(i=>!e.has(i.id)),kids:Object.fromEntries(Object.entries(s.kids).map(([i,r])=>[i,{...r,items:r.items.filter(a=>!o(a))}])),drivers:Object.fromEntries(Object.entries(s.drivers).map(([i,r])=>[i,{...r,segments:Sl(r.segments,n),outings:r.outings.filter(a=>a.start==null||pi(a.end,a.start)>n),busy:r.busy.filter(a=>a.end>n)}])),clashes:s.clashes.filter(i=>!o(i.a)&&!o(i.b)),issues:s.issues.filter(i=>!i.event||!e.has(i.event)),done:e.size,from:n}}function xr(s,n){return{...s,whole_week:s.whole_week??s.days,days:s.days.filter(e=>e.date>=n.date).map(e=>e.date===n.date?Al(e,n.minutes):e)}}var wr=at`
   :host {
     --bg: #f4f3ef;
-    --day-bar: #e8e6e0;
+    --day-bar: #ccc8be;
     --surface: #ffffff;
     --surface-2: #f9f8f5;
     --ink: #1c1e22;
@@ -812,7 +812,7 @@ var ba=Object.defineProperty;var ms=(s,n)=>()=>(s&&(n=s(s=0)),n);var va=(s,n)=>{
     box-sizing: border-box;
     padding: 0 4px;
     background: var(--day-bar);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid rgba(28, 30, 34, 0.14);
   }
   .dh-line {
     height: 35px;
@@ -877,7 +877,7 @@ var ba=Object.defineProperty;var ms=(s,n)=>()=>(s&&(n=s(s=0)),n);var va=(s,n)=>{
     font-size: 13px;
     line-height: 18px;
     font-weight: 600;
-    color: var(--muted);
+    color: var(--ink-2);
     white-space: nowrap;
   }
   .pinned .sub.warn,
