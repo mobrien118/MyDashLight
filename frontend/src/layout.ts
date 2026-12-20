@@ -16,6 +16,7 @@ import {
   shortDay,
 } from "./format.ts";
 import { copyFlag, copyOf, feedName, offerText, outsideCards, outsideChips } from "./outside.ts";
+import { sameEvent } from "./past.ts";
 import type {
   BusyBlock,
   CardLine,
@@ -1302,8 +1303,9 @@ export function layout(
     const rideTarget = (rideIndex: number): Target | null => {
       const r = day.rides[rideIndex];
       if (!r) return null;
-      const own = r.serves.find((id) => events.get(id)?.kid === r.kid);
-      return target(own ?? r.serves[0]);
+      // The kid's own copy of the event, not the first kid's copy the ride is planned on.
+      const own = day.events.find((e) => e.kid === r.kid && r.serves.some((id) => sameEvent(id, e.id)));
+      return target(own?.id ?? r.serves[0]);
     };
 
     // A busy block that's a ride along to the other parent's own event says whose it is.
@@ -1861,7 +1863,9 @@ export function layout(
         };
     // When the trip that takes a kid to ``ev`` leaves, if one does before it starts.
     const tripStart = (kid: string, ev: string, start: number): number => {
-      const r = day.rides.find((x) => x.kid === kid && x.serves.includes(ev) && n(x.start) <= start);
+      const r = day.rides.find(
+        (x) => x.kid === kid && x.serves.some((id) => sameEvent(id, ev)) && n(x.start) <= start,
+      );
       const o = r
         ? day.drivers[r.driver]?.outings.find(
             (o) => o.start != null && o.start <= n(r.start) && n(r.start) <= n(o.end, o.start),
