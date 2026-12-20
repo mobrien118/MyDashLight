@@ -23,7 +23,8 @@ and opens Timeline; in Timeline it says **Condense**, with arrows pointing toget
   the time line ("6:30–9:30 · No ride needed"), a trip's home time sits beside its leave time (so a
   trip going straight home doesn't also list leaving its last stop), and trip stops use the cards'
   arrows: "Soccer fields ↓ Cleo" for a drop-off, "↑ Cleo" for a pick-up, "Home ↑ Ben" to collect
-  someone at home.
+  someone at home. Tapping a trip opens its first stop's details; tapping any other stop on it
+  opens that stop's own event, so each errand on a trip can be seen and changed.
 - **Timeline** spaces everything by the clock, so overlaps and tight handoffs are easy to see.
 
 ![The same day in Timeline view](images/rides-timeline.png)

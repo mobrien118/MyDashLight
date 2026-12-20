@@ -11,12 +11,20 @@ function n(v: number | null | undefined, fallback = 0): number {
   return v == null || !Number.isFinite(v) ? fallback : v;
 }
 
+/**
+ * Whether two board events are the same calendar event: kids at one event each get a copy
+ * ("abc", "abc~2", ...), and they ride together on rides that serve the first kid's copy.
+ */
+export function sameEvent(a: string, b: string): boolean {
+  return a.split("~")[0] === b.split("~")[0];
+}
+
 /** When an event is over: its end, or later if a drive for it (the trip home) is still going. */
 export function overAt(day: PlanDay, e: PlanEvent): number {
   // An errand is over once its stop is done, not at the end of the window it could be done in.
   let at = e.takes != null && e.planned != null ? e.planned + e.takes : e.end;
   if (e.attending === false) return e.end;
-  for (const r of day.rides) if (r.serves.includes(e.id) && r.end != null) at = Math.max(at, r.end);
+  for (const r of day.rides) if (r.serves.some((id) => sameEvent(id, e.id)) && r.end != null) at = Math.max(at, r.end);
   for (const dd of Object.values(day.drivers)) {
     for (const g of dd.segments) {
       if (g.type === "home" || g.end == null) continue;

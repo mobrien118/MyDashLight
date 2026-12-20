@@ -35,7 +35,7 @@ import {
 import { OWN_COLOR, andList, compactLead, eventColor, goingWithout, ownerName, tripStops } from "../src/layout.ts";
 import { sampleWeek } from "./helpers.ts";
 import { clock } from "../src/format.ts";
-import type { PlanEvent } from "../src/types.ts";
+import type { Plan, PlanEvent } from "../src/types.ts";
 
 const plan = sampleWeek();
 const FIRST = plan.days[0]!.date;
@@ -448,6 +448,58 @@ test("compact: a kid's activity sits level with the trip that takes them", () =>
       seen++;
     }
   assert.ok(seen > 0);
+});
+
+test("compact: two kids at one event sit level, both beside the trip that takes them", () => {
+  // Kids at the same event each get a copy ("abc", "abc~2"), and both ride on rides that serve
+  // the first kid's copy. The second kid's card used to sit at its own start, below the first's.
+  const twin: Plan = structuredClone(plan);
+  let made: { date: string; a: string; b: string; trip: string } | null = null;
+  for (const day of twin.days) {
+    if (made) break;
+    for (const r of day.rides) {
+      const e = day.events.find((x) => r.serves.includes(x.id) && !x.own && x.kid === r.kid && r.start != null && r.start < x.start);
+      const other = (twin.people?.kids ?? []).find((k) => k.id !== r.kid && !(day.kids[k.id]?.items ?? []).length);
+      if (!e || !other || r.own === false) continue;
+      const o = day.drivers[r.driver]?.outings.find((o) => o.start != null && o.start <= r.start! && r.start! <= (o.end ?? o.start));
+      if (!o) continue;
+      const copy = { ...e, id: `${e.id}~2`, kid: other.id };
+      day.events.push(copy);
+      day.rides.push({ ...r, index: day.rides.length, kid: other.id });
+      day.kids[other.id] = {
+        name: other.name,
+        items: [
+          { type: "act", start: e.start, end: e.end, clash: false, event: copy.id },
+          { type: "ride", start: r.start, end: r.end, clash: false, ride: day.rides.length - 1 },
+        ],
+      };
+      for (const g of day.drivers[r.driver]!.segments) if (g.kids.includes(r.kid)) g.kids.push(other.id);
+      made = { date: day.date, a: e.id, b: copy.id, trip: o.lead };
+      break;
+    }
+  }
+  assert.ok(made, "the sample has a ride to set up two kids on");
+  const b = layout(twin, "compact", 1160, today);
+  const card = (id: string) => b.cards.find((c) => c.key.startsWith(`${made!.date}|`) && c.event.id === id && c.x !== undefined)!;
+  assert.ok(card(made.a) && card(made.b));
+  assert.equal(card(made.b).y, card(made.a).y, "both kids' cards on one row");
+  assert.notEqual(card(made.b).x, card(made.a).x);
+});
+
+test("compact: each stop on a trip opens its own event", () => {
+  // A trip to two errands opened only the first, so the second couldn't be seen or changed.
+  const b = layout(plan, "compact", 1160, today);
+  let seen = 0;
+  for (const t of b.trips) {
+    for (const s of t.stops ?? []) {
+      if (!s.target) continue;
+      assert.notEqual(s.target.event, t.target?.event, "the trip itself already opens that one");
+      const day = plan.days.find((d) => d.date === s.target!.day)!;
+      assert.ok(day.events.some((e) => e.id === s.target!.event));
+      seen++;
+    }
+  }
+  assert.ok(seen > 0, "the sample has a trip with stops for more than one event");
 });
 
 test("compact: a trip going straight home skips leaving its last place, and its top line breaks between the times", () => {

@@ -2805,7 +2805,20 @@ export class MyDashLightBoard extends LitElement {
               >
                 <span class="l1">${x.l1}${x.kids.map((c) => html`<span class="kid-dot" style="background:${c}"></span>`)}</span>
                 ${x.show2 ? html`<span class="l2">${x.l2}</span>` : nothing}
-                ${x.stops ? x.stops.map((s) => html`<span class="stop ${s.warn ? "warn" : ""}">${s.text}</span>`) : nothing}
+                ${x.stops
+                  ? x.stops.map((s) =>
+                      s.target
+                        ? html`<span
+                            class="stop link ${s.warn ? "warn" : ""} ${isSel(s.target!) ? "sel" : ""}"
+                            @click=${(ev: Event) => {
+                              ev.stopPropagation();
+                              this.open(s.target!);
+                            }}
+                            >${s.text}</span
+                          >`
+                        : html`<span class="stop ${s.warn ? "warn" : ""}">${s.text}</span>`,
+                    )
+                  : nothing}
                 ${x.show3 ? html`<span class="l3">${x.l3}</span>` : nothing}
               </button>`,
           )}
