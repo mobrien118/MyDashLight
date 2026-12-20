@@ -17,7 +17,9 @@ from typing import Any
 
 import pytest
 
-from .reference import KIDS, PLACES, board_json
+from custom_components.mydashlight.board import build_day
+
+from .reference import KIDS, LABELS, PLACES, board_json, busy_from_json, event_from_json, travel
 
 CLI = Path(__file__).parent / "rides_reference" / "cli.js"
 NODE = shutil.which("node")
@@ -181,6 +183,23 @@ def test_a_parent_at_an_event_leaves_it_partway_and_comes_back() -> None:
     ]
     assert along[0]["lines"][1:3] == ["12:40  Leave Gym", "12:55  Dance, drop off Cleo"]
     assert not board_json(days[1])["expected"]["issues"]
+
+
+def test_each_trip_line_names_the_event_it_is_about() -> None:
+    # Marty, 2026-12-20: a trip with two stops opened only the first, so the second couldn't be
+    # seen or changed from the board. Each stop line now says which event it's about.
+    day = swim_meet_day([])
+    board = build_day(
+        [event_from_json(e) for e in day["events"]], busy_from_json(day["busy"]), travel, LABELS, kids=KIDS
+    )
+    o = board.outings["dad"][0]
+    assert len(o.line_events) == len(o.lines)
+    ids = dict(zip(o.lines, (e.id if e else None for e in o.line_events), strict=True))
+    assert ids["9:55  Gym, stay with Ben"] == "meet"
+    assert ids["12:44  Home, get Cleo"] is None
+    assert ids["12:55  Dance, drop off Cleo"] == "dance"
+    assert ids["2:00  Dance, pick up Cleo"] == "dance"
+    assert ids["4:08  Home"] is None
 
 
 def test_matches_reference_on_random_days() -> None:

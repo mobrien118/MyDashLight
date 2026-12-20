@@ -216,6 +216,7 @@ def _outing(o: Outing) -> dict[str, Any]:
         "lead": o.lead,
         "title": o.title,
         "lines": list(o.lines),
+        "line_events": [e.id if e else None for e in o.line_events],
         "kids": list(o.kids),
         "warn": o.warn or None,
         "target": o.target.id if o.target else None,

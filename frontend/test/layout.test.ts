@@ -486,6 +486,22 @@ test("compact: two kids at one event sit level, both beside the trip that takes 
   assert.notEqual(card(made.b).x, card(made.a).x);
 });
 
+test("compact: each stop on a trip opens its own event", () => {
+  // A trip to two errands opened only the first, so the second couldn't be seen or changed.
+  const b = layout(plan, "compact", 1160, today);
+  let seen = 0;
+  for (const t of b.trips) {
+    for (const s of t.stops ?? []) {
+      if (!s.target) continue;
+      assert.notEqual(s.target.event, t.target?.event, "the trip itself already opens that one");
+      const day = plan.days.find((d) => d.date === s.target!.day)!;
+      assert.ok(day.events.some((e) => e.id === s.target!.event));
+      seen++;
+    }
+  }
+  assert.ok(seen > 0, "the sample has a trip with stops for more than one event");
+});
+
 test("compact: a trip going straight home skips leaving its last place, and its top line breaks between the times", () => {
   const trip = { lines: ["11:20  Office party", "1:30  Leave Office party", "2:04  Home"], home: "Home" };
   assert.deepEqual(tripStops(trip), ["11:20  Office party"]);

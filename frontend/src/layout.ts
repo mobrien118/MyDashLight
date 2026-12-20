@@ -141,6 +141,8 @@ export interface BandBox extends Box {
 export interface TripStop {
   text: string;
   warn: boolean;
+  /** The event this stop is about, when it isn't the one the whole trip opens. */
+  target?: Target | null;
 }
 
 export interface TripBox extends Box {
@@ -2093,10 +2095,15 @@ export function layout(
           l3: "",
           show3: false,
           stops: [
-            ...stopLines.map((text) => ({
-              text: terseStop(text, o.home),
-              warn: false,
-            })),
+            // Each stop opens its own event, so every errand on a trip can be seen and changed.
+            ...stopLines.map((text, si) => {
+              const t = target(o.line_events?.[si]);
+              return {
+                text: terseStop(text, o.home),
+                warn: false,
+                ...(t && t.event !== o.target ? { target: t } : {}),
+              };
+            }),
             ...(o.warn ? [{ text: o.warn, warn: true }] : []),
           ],
           kids: o.kids.map((k) => (colors.get(k) ?? kidColor(0)).color),

@@ -353,6 +353,11 @@
         "4:30  Leave Piano studio",
         "4:40  Home"
        ],
+       "line_events": [
+        "piano",
+        "piano",
+        null
+       ],
        "kids": [
         "kid-a@group.calendar.google.com"
        ],
@@ -382,6 +387,10 @@
        "lines": [
         "6:30  Soccer fields, pick up Cleo",
         "6:45  Home"
+       ],
+       "line_events": [
+        "soccer",
+        null
        ],
        "kids": [
         "kid-c@group.calendar.google.com"
@@ -529,6 +538,12 @@
         "5:10  Football field, drop off Ben",
         "5:30  Home"
        ],
+       "line_events": [
+        "soccer",
+        null,
+        "football",
+        null
+       ],
        "kids": [
         "kid-c@group.calendar.google.com",
         "kid-b@group.calendar.google.com"
@@ -560,6 +575,10 @@
        "lines": [
         "7:00  Football field, pick up Ben",
         "7:20  Home"
+       ],
+       "line_events": [
+        "football",
+        null
        ],
        "kids": [
         "kid-b@group.calendar.google.com"
@@ -1128,6 +1147,10 @@
         "4:55  Soccer fields, drop off Cleo",
         "5:10  Home"
        ],
+       "line_events": [
+        "fri-soccer",
+        null
+       ],
        "kids": [
         "kid-c@group.calendar.google.com"
        ],
@@ -1157,6 +1180,10 @@
        "lines": [
         "6:00  Soccer fields, pick up Cleo",
         "6:15  Home"
+       ],
+       "line_events": [
+        "fri-soccer",
+        null
        ],
        "kids": [
         "kid-c@group.calendar.google.com"
@@ -1276,6 +1303,10 @@
         "5:55  Liam's house, drop off Ben",
         "6:04  Home"
        ],
+       "line_events": [
+        "fri-party",
+        null
+       ],
        "kids": [
         "kid-b@group.calendar.google.com"
        ],
@@ -1305,6 +1336,10 @@
        "lines": [
         "8:30  Liam's house, pick up Ben",
         "8:39  Home"
+       ],
+       "line_events": [
+        "fri-party",
+        null
        ],
        "kids": [
         "kid-b@group.calendar.google.com"
@@ -1658,6 +1693,11 @@
         "1:00  Leave Football field",
         "1:20  Home"
        ],
+       "line_events": [
+        "sat-football",
+        "sat-football",
+        null
+       ],
        "kids": [
         "kid-b@group.calendar.google.com"
        ],
@@ -1791,6 +1831,11 @@
         "10:15  Leave Soccer fields",
         "10:30  Home"
        ],
+       "line_events": [
+        "sat-soccer",
+        "sat-soccer",
+        null
+       ],
        "kids": [
         "kid-c@group.calendar.google.com"
        ],
@@ -1820,6 +1865,10 @@
        "lines": [
         "3:00  Middle school gym, pick up Ava",
         "3:08  Home"
+       ],
+       "line_events": [
+        "sat-tourney",
+        null
        ],
        "kids": [
         "kid-a@group.calendar.google.com"
@@ -2185,6 +2234,10 @@
         "5:55  Church, drop off Ava",
         "6:07  Home"
        ],
+       "line_events": [
+        "sun-youth",
+        null
+       ],
        "kids": [
         "kid-a@group.calendar.google.com"
        ],
@@ -2280,6 +2333,11 @@
         "12:55  Golf course, Golf",
         "4:00  Leave Golf course",
         "4:18  Home"
+       ],
+       "line_events": [
+        "sun-golf",
+        "sun-golf",
+        null
        ],
        "kids": [
         "kid-b@group.calendar.google.com"
@@ -2746,6 +2804,10 @@
         "3:40  Piano studio, drop off Ava",
         "3:50  Home"
        ],
+       "line_events": [
+        "mon-piano",
+        null
+       ],
        "kids": [
         "kid-a@group.calendar.google.com",
         "kid-b@group.calendar.google.com"
@@ -2778,6 +2840,10 @@
         "4:30  Piano studio, pick up Ava",
         "4:40  Home"
        ],
+       "line_events": [
+        "mon-piano",
+        null
+       ],
        "kids": [
         "kid-b@group.calendar.google.com",
         "kid-a@group.calendar.google.com"
@@ -2809,6 +2875,10 @@
        "lines": [
         "5:25  Football field, drop off Ben",
         "5:45  Home"
+       ],
+       "line_events": [
+        "mon-football",
+        null
        ],
        "kids": [
         "kid-b@group.calendar.google.com"
@@ -2918,6 +2988,11 @@
         "7:00  Football field, pick up Ben",
         "7:09  Dry cleaners, Pick up dry cleaning",
         "7:26  Home"
+       ],
+       "line_events": [
+        "mon-football",
+        "mon-cleaners",
+        null
        ],
        "kids": [
         "kid-b@group.calendar.google.com"
@@ -3451,6 +3526,11 @@
         "11:30  Leave Library",
         "11:40  Home"
        ],
+       "line_events": [
+        "tue-book",
+        "tue-book",
+        null
+       ],
        "kids": [],
        "warn": null,
        "target": "tue-book",
@@ -3477,6 +3557,11 @@
         "4:40  Home, get Cleo",
         "4:55  Soccer fields, drop off Cleo",
         "5:10  Home"
+       ],
+       "line_events": [
+        null,
+        "tue-soccer",
+        null
        ],
        "kids": [
         "kid-c@group.calendar.google.com"
@@ -3507,6 +3592,10 @@
        "lines": [
         "8:00  Middle school gym, pick up Ava",
         "8:08  Home"
+       ],
+       "line_events": [
+        "tue-volley",
+        null
        ],
        "kids": [
         "kid-a@group.calendar.google.com"
@@ -3664,6 +3753,12 @@
         "6:30  Soccer fields, pick up Cleo",
         "7:00  Dance studio, pick up Cleo",
         "7:11  Home"
+       ],
+       "line_events": [
+        "tue-art",
+        "tue-soccer",
+        "tue-art",
+        null
        ],
        "kids": [
         "kid-c@group.calendar.google.com"
@@ -4066,6 +4161,10 @@
         "3:55  Dance studio, drop off Cleo",
         "4:06  Home"
        ],
+       "line_events": [
+        "wed-dance",
+        null
+       ],
        "kids": [
         "kid-c@group.calendar.google.com"
        ],
@@ -4095,6 +4194,10 @@
        "lines": [
         "5:00  Dance studio, pick up Cleo",
         "5:11  Home"
+       ],
+       "line_events": [
+        "wed-dance",
+        null
        ],
        "kids": [
         "kid-c@group.calendar.google.com"
@@ -4221,6 +4324,10 @@
         "5:25  Football field, drop off Ben",
         "5:45  Home"
        ],
+       "line_events": [
+        "wed-football",
+        null
+       ],
        "kids": [
         "kid-b@group.calendar.google.com"
        ],
@@ -4250,6 +4357,10 @@
        "lines": [
         "7:00  Football field, pick up Ben",
         "7:20  Home"
+       ],
+       "line_events": [
+        "wed-football",
+        null
        ],
        "kids": [
         "kid-b@group.calendar.google.com"

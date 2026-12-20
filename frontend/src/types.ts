@@ -92,6 +92,8 @@ export interface Outing {
   lead: string;
   /** "4:50  Soccer, drop off Madeline". */
   lines: string[];
+  /** The event each line is about, by line, so a stop opens its own event; null for home. */
+  line_events?: (string | null)[];
   kids: string[];
   warn: string | null;
   target: string | null;

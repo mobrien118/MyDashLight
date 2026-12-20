@@ -1499,6 +1499,13 @@ export const styles = css`
   .trip .stop.warn {
     color: #ff9c94;
   }
+  /* A stop that opens its own event: shows as pressed, and while its details are open. */
+  .trip .stop.link:active,
+  .trip .stop.sel {
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
   .trip .l3 {
     font-size: 11.5px;
     line-height: 15px;

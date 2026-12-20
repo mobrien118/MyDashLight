@@ -101,6 +101,8 @@ class Outing:
     title: str = ""
     """What the outing is for, such as "Drive Ava to Piano"."""
     lines: list[str] = field(default_factory=list)
+    line_events: list[RideEvent | None] = field(default_factory=list)
+    """The event each line is about, so tapping a stop on the board opens it; None for home."""
     kids: list[str] = field(default_factory=list)
     warn: str = ""
     target: RideEvent | None = None
@@ -223,6 +225,7 @@ def _trip_outing(
         if b.start < g.end and b.end > g.start:
             warn = f"Still at {b.title} until {fmt(b.end)}"
     o = Outing(g.start, g.end, [g], lead=f"Leave {fmt(g.start)}", title=title, lines=lines, warn=warn)
+    o.line_events = [None]
     o.kids = list(g.kids)
     o.riders = {k: leave_line for k in g.kids}
     o.parents = {p: leave_line for p in t.riders if p in drivers and p != d}
@@ -356,7 +359,8 @@ def _outings(plan: DayPlan, d: str, busy: Mapping[str, Sequence[BusyBlock]], lab
         away = base_at(plan.windows, d, o.start)
         home = labels.short_place(away) if away else "Home"
         home_at = home if away else "home"
-        lines: list[str] = []
+        # Each line of the trip, with the event it is about.
+        lines: list[tuple[str, RideEvent | None]] = []
         kids: list[str] = []
         jobs: list[tuple[str, str, list[str]]] = []
         job_event: str | None = None
@@ -384,9 +388,9 @@ def _outings(plan: DayPlan, d: str, busy: Mapping[str, Sequence[BusyBlock]], lab
             # At an event the driver stays at but leaves partway for another ride: when they go.
             gone = _leaves(p, idx, s) if s.kind == "back" or (s.kind == "drop" and s.event and s.event.stay) else None
             if s.kind == "back":
-                lines.append(f"{at}  Back at {place}")
+                lines.append((f"{at}  Back at {place}", s.event))
                 if gone is not None:
-                    lines.append(f"{fmt(gone)}  Leave {place}")
+                    lines.append((f"{fmt(gone)}  Leave {place}", s.event))
                 said = None
                 continue
             # Arriving at a kid's event the driver stays at but leaves partway: still staying.
@@ -439,21 +443,21 @@ def _outings(plan: DayPlan, d: str, busy: Mapping[str, Sequence[BusyBlock]], lab
                 if not (kind == "pick" and left is not None and left[:3] == (place, when, base) and k in left[3]):
                     # A kid the driver stayed with, leaving with them from that same event, needs
                     # no pick-up line after "Leave ...".
-                    lines.append(f"{when}  {place}, {text} {' and '.join(who)}")
+                    lines.append((f"{when}  {place}, {text} {' and '.join(who)}", s.event))
             elif own and s.event is not None and s.kind == "pick":
                 # Leaving a parent's own event they left partway and came back to.
                 said = None
-                lines.append(f"{fmt(max(s.arrive, s.ready or 0))}  Leave {place}")
+                lines.append((f"{fmt(max(s.arrive, s.ready or 0))}  Leave {place}", s.event))
             elif own and s.event is not None:
                 said = None
                 jobs.append(("errand" if s.event.takes is not None else "go", place, [s.event.title]))
-                lines.append(f"{fmt(max(s.arrive, s.ready or 0))}  {place}, {s.event.title}")
+                lines.append((f"{fmt(max(s.arrive, s.ready or 0))}  {place}, {s.event.title}", s.event))
             elif s.kind == "fetch":
-                lines.append(f"{at}  {home}, get " + " and ".join(labels.kid(x) for x in s.car))
+                lines.append((f"{at}  {home}, get " + " and ".join(labels.kid(x) for x in s.car), None))
             elif s.kind == "end":
-                lines.append(f"{at}  {home}")
+                lines.append((f"{at}  {home}", None))
             if gone is not None:
-                lines.append(f"{fmt(gone)}  Leave {place}")
+                lines.append((f"{fmt(gone)}  Leave {place}", s.event))
                 said = None
             if s.kind not in ("drop", "stay", "pick") or own:
                 said = None
@@ -462,11 +466,11 @@ def _outings(plan: DayPlan, d: str, busy: Mapping[str, Sequence[BusyBlock]], lab
                 if said is not None and said[0] == "stay":
                     left = (place, fmt(s.after), said[3], said[4])
                 said = None
-                lines.append(f"{fmt(s.after)}  Leave {place}")
+                lines.append((f"{fmt(s.after)}  Leave {place}", s.event))
         last = o.legs[-1]
         home_line = f"{fmt(o.end)}  {home}"
-        if last.type == "drive" and last.to_loc == HOME and (not lines or lines[-1] != home_line):
-            lines.append(home_line)
+        if last.type == "drive" and last.to_loc == HOME and (not lines or lines[-1][0] != home_line):
+            lines.append((home_line, None))
         warn = ""
         for b in busy.get(d, ()):
             if b.start < o.end and b.end > o.start:
@@ -482,7 +486,8 @@ def _outings(plan: DayPlan, d: str, busy: Mapping[str, Sequence[BusyBlock]], lab
             o.lead = f"Leave {fmt(o.start)}"
         else:
             o.lead = f"From {labels.short_place(first.from_loc or first.loc or '')} {fmt(o.start)}"
-        o.lines = lines
+        o.lines = [text for text, _ev in lines]
+        o.line_events = [ev for _text, ev in lines]
         o.title = _outing_title(jobs)
         o.kids = kids
         o.riders = {x: riders.get(x, f"Ride with {name} at {fmt12(o.start)}") for x in kids}
