@@ -77,7 +77,8 @@ back. Add `?daypicker=off` to the address to leave out the days at the edge.
 
 The **Needs attention** list shows chores that are overdue or due today (each with a quiet `+2`: what doing it now would earn), then ride problems in the next 48 hours (no driver, late, a kid
 waiting, a parent still at work, a kid double-booked) with the suggested fixes, plus heads-ups
-for today and tomorrow. Problems later on show in red on their day's heading ("1 to sort
+for today and tomorrow. Late means getting there after the arrive-by time (or the start); getting
+there right on time, with no margin left for traffic, is only a heads-up ("No time to spare"). Problems later on show in red on their day's heading ("1 to sort
 out") and as a red count on that day at the board's edge. Tap any activity, car or trip to change who drives each way, whether the driver
 stays, who's taken along, and the arrive-by time. **Really starts later** is for a game put in
 as the time to be there: set when the game itself starts, and the board shows it then, with

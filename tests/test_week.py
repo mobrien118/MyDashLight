@@ -240,6 +240,38 @@ def test_travel_override_from_notes() -> None:
     assert w.travel_overrides == {"away field": 35}
 
 
+def test_getting_there_in_time_with_no_margin_is_a_heads_up() -> None:
+    # Marty, 2026-12-21: two of Robin's own stops back to back, 15 min apart. Getting to the
+    # second right when it starts leaves no margin for traffic: a heads-up, not "late".
+    def day(second_start: str) -> dict[str, Any]:
+        w = week(
+            {
+                ROBIN: [
+                    timed("a", "Trailer", at(3, "16:00"), at(3, "16:30"), location="Park"),
+                    timed("b", "Fridge", at(3, second_start), at(3, "17:30"), location="Library"),
+                ]
+            },
+            days=1,
+        )
+        travel = make_travel(w.travel_overrides, 15)
+        return plan_week(w, lambda _day: travel, PlannerSettings(), ("mom", "dad"))[0]
+
+    on_time = day("16:45")
+    (x,) = [x for x in on_time["issues"] if x["kind"] == "late"]
+    assert (x["level"], x["title"]) == ("heads_up", "No time to spare")
+    assert x["body"] == "Robin gets to Fridge right at 4:45, with no time for traffic."
+    assert "suggestions" not in x
+    fridge = next(e for e in on_time["events"] if e["id"] == "b")
+    assert fridge["lines"]["drop"]["tone"] == "normal"
+
+    late = day("16:40")
+    (x,) = [x for x in late["issues"] if x["kind"] == "late"]
+    assert x["level"] == "problem"
+    assert x["body"] == "Robin gets there at 4:45, 5 min after it starts at 4:40."
+    fridge = next(e for e in late["events"] if e["id"] == "b")
+    assert fridge["lines"]["drop"]["text"].endswith(", 5 min late")
+
+
 def test_plan_payload() -> None:
     w = week(
         {

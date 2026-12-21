@@ -502,11 +502,21 @@ function issueKey(x) {
   return parts.join('|');
 }
 
+// How late a 'late' issue really is: after the arrive-by time (or the start), not after the target
+// with its margin for traffic. An errand has no margin. Getting there in time with only the margin
+// gone is 'No time to spare', a heads-up rather than a problem (Marty, 2026-12-21).
+function lateBy(x) {
+  if (x.e.takes != null) return x.s.arr - x.s.deadline;
+  return x.s.arr - (x.e.arriveBy != null ? x.e.arriveBy : x.e.start);
+}
+function onlyMargin(x) { return x.kind === 'late' && lateBy(x) < 0.5; }
+
 function issueText(x) {
   var e = x.e, kid = e ? nameOf(e) : '';
   var who = x.d ? PEOPLE[x.d] : '';
   if (x.kind === 'busy') return { title: who + ' is still at ' + x.b.title, body: 'Leaving at ' + fmt(x.seg.start) + (e ? ' for ' + kid + '’s ' + e.title.toLowerCase() : '') + ' overlaps ' + x.b.title + ' until ' + fmt(x.b.end) + '.' };
-  if (x.kind === 'late') return { title: kid + ' will be late to ' + e.title, body: who + ' gets there at ' + fmt(x.s.arr) + ', ' + wholeMin(x.min) + ' min after ' + 'the ' + fmt(x.s.deadline) + ' target' + (e.arriveBy != null && e.arriveBy > x.s.deadline ? ', ' + wholeMin(e.arriveBy - x.s.deadline) + ' min before the ' + fmt(e.arriveBy) + ' arrive-by time' : '') + '.' };
+  if (x.kind === 'late' && onlyMargin(x)) return { title: 'No time to spare', body: who + ' gets to ' + e.title + ' right at ' + fmt(x.s.arr) + ', with no time for traffic.', note: who + ' gets there right at ' + fmt(x.s.arr) };
+  if (x.kind === 'late') return { title: kid + ' will be late to ' + e.title, body: who + ' gets there at ' + fmt(x.s.arr) + ', ' + wholeMin(lateBy(x)) + ' min after ' + (e.takes != null ? 'the ' + fmt(x.s.deadline) + ' latest stop time' : e.arriveBy != null ? 'the ' + fmt(e.arriveBy) + ' arrive-by time' : 'it starts at ' + fmt(e.start)) + '.' };
   if (x.kind === 'waiting') return { title: kid + ' will be waiting', body: who + ' reaches ' + e.title + ' at ' + fmt(x.s.arr) + ', ' + wholeMin(x.min) + ' min after ' + (outAt(e) !== e.end ? 'the ' + fmt(outAt(e)) + ' leave time' : 'it ends') + '.' };
   if (x.kind === 'unassigned') return { title: 'No ' + (x.end === 'drop' ? 'drop-off' : 'pick-up') + ' for ' + kid, body: e.title + (x.end === 'drop' ? ' starts at ' + fmt(e.start) : (outAt(e) !== e.end ? ' has to leave at ' + fmt(outAt(e)) : ' ends at ' + fmt(e.end))) + (PLACES[e.loc] === e.title ? '' : ', ' + PLACES[e.loc]) + '.' };
   if (x.kind === 'early') return { title: kid + ' waits ' + wholeMin(x.min) + ' min', body: who + ' gets ' + kid + ' to ' + e.title + ' at ' + fmt(x.s.arr) + ', well before the ' + fmt(e.start) + ' start.', note: kid + ' waits ' + wholeMin(x.min) + ' min at ' + e.title };
@@ -771,7 +781,7 @@ function buildDay(i, evs) {
       var extra = '';
       plan.hard.forEach(function (x) {
         if (!x.e || x.e.id !== e.id || x.d !== v) return;
-        if (f === 'drop' && x.kind === 'late') extra = ', ' + wholeMin(x.min) + ' min late';
+        if (f === 'drop' && x.kind === 'late' && !onlyMargin(x)) extra = ', ' + wholeMin(lateBy(x)) + ' min late';
         if (f === 'pick' && x.kind === 'waiting') extra = ', waits ' + wholeMin(x.min) + ' min';
       });
       var ink = extra ? '#B42318' : '#3D434B';
@@ -806,8 +816,8 @@ function buildDay(i, evs) {
 // A parent's own event: when they leave for it, and when they're home or off again.
 function ownLines(e, plan) {
   var p = plan[e.own];
-  var late = p.issues.filter(function (x) { return x.kind === 'late' && x.e && x.e.id === e.id; })[0];
-  var extra = late ? ', ' + wholeMin(late.min) + ' min late' : '';
+  var late = p.issues.filter(function (x) { return x.kind === 'late' && x.e && x.e.id === e.id && !onlyMargin(x); })[0];
+  var extra = late ? ', ' + wholeMin(lateBy(late)) + ' min late' : '';
   var ink = late ? '#B42318' : '#3D434B';
   var stop = p.stops.filter(function (s) { return s.e && s.e.id === e.id; })[0];
   var there = stop ? (stop.legs || []).filter(function (g) { return g.type === 'drive'; })[0] : null;

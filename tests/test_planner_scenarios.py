@@ -13,6 +13,7 @@ from custom_components.mydashlight.board import build_day, span
 from custom_components.mydashlight.planner import (
     NOT_NEEDED,
     Issue,
+    IssueText,
     Labels,
     PlannerSettings,
     RideEvent,
@@ -21,7 +22,9 @@ from custom_components.mydashlight.planner import (
     driving_text,
     early_for_drive,
     issue_text,
+    late_by,
     minutes_text,
+    only_margin,
     plan_all,
     plan_driver,
     with_rides_along,
@@ -250,9 +253,19 @@ def test_a_few_seconds_late_is_not_late() -> None:
     assert issues(13.2) == []
     (late,) = issues(13.6)
     assert late.kind == "late"
-    assert issue_text(late, LABELS).body == (
-        "Robin gets there at 4:14, 1 min after the 4:13 target, 5 min before the 4:18 arrive-by time."
+    # Still there by the 4:18 arrive-by time, so only the margin for traffic is gone: a heads-up
+    # (Marty, 2026-12-21).
+    assert only_margin(late)
+    assert issue_text(late, LABELS) == IssueText(
+        "No time to spare",
+        "Robin gets to Piano right at 4:14, with no time for traffic.",
+        "Robin gets there right at 4:14",
     )
+    # Past the arrive-by time is late, counted from it, not from the target.
+    (late,) = issues(25)
+    assert not only_margin(late)
+    assert late_by(late) == 7
+    assert issue_text(late, LABELS).body == "Robin gets there at 4:25, 7 min after the 4:18 arrive-by time."
     assert [minutes_text(v) for v in (15.200000000000045, 0.5, 2.0, None)] == ["15", "1", "2", "0"]
 
 
