@@ -259,6 +259,17 @@ function route(d, tasks, busy) {
   });
   if (cur().loc !== 'home') stops.push({ loc: 'home', kind: 'end', car: [] });
 
+  // The margin for traffic comes from the drive actually made to each stop, so a short hop from one
+  // stop to the next gets a short margin (Marty, 2026-12-21); a stop straight from home is as before.
+  // Another stop at the same place keeps the margin of the drive that got the car there.
+  var early = 0;
+  stops.forEach(function (s, i) {
+    if (i > 0 && (i === 1 || s.loc !== stops[i - 1].loc)) early = Math.floor(3 + 14 * Math.log1p(Math.max(travel(stops[i - 1].loc, s.loc), 0) / 50) + 1e-9);
+    if (i === 0 || !s.e) return;
+    if ((s.kind === 'drop' || s.kind === 'stay') && s.deadline != null && s.e.takes == null) s.deadline = (s.e.arriveBy != null ? s.e.arriveBy : s.e.start) - early;
+    if (s.kind === 'pick' && s.ready != null) s.aim = s.ready - early;
+  });
+
   // Backward pass: the latest arrival and departure at each stop that still make every deadline.
   var n = stops.length;
   var backward = function (due) {

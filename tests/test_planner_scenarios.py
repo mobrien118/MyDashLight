@@ -223,8 +223,30 @@ def test_a_drop_off_nearby_just_after_a_pick_up_goes_first() -> None:
         ("pick", "dance"),
         ("end", "home"),
     ]
-    # Ava is there by 6:35, and Robin is at the studio at 6:40, the traffic margin early for Cleo.
-    assert [round(s.arrive or 0) for s in plan.stops if s.kind in ("drop", "pick")][1:] == [1115, 1120]
+    # Robin is at the studio at 6:41: 4 min early for Cleo, the traffic margin for the 5-minute
+    # drive from the gym (Marty, 2026-12-21), so Ava is at the gym by 6:36.
+    assert [round(s.arrive or 0) for s in plan.stops if s.kind in ("drop", "pick")][1:] == [1116, 1121]
+
+
+def test_the_traffic_margin_is_from_the_drive_actually_made() -> None:
+    # Marty, 2026-12-21: the trailer is 15 min from the fridge pick-up, and home is 27 min away
+    # from both. Coming from the trailer, the margin is 6 min (15-minute drive), not 9 (27).
+    drive = _drive(
+        {
+            frozenset({"home", "trailer"}): 27,
+            frozenset({"home", "fridge"}): 27,
+            frozenset({"trailer", "fridge"}): 15,
+        }
+    )
+    trailer = RideEvent(
+        "trailer", "mom", "Trailer", "trailer", 1020, 1050, drop="mom", pick="mom", stay=True, own="mom"
+    )
+    fridge = RideEvent("fridge", "mom", "Fridge", "fridge", 1080, 1110, drop="mom", pick="mom", stay=True, own="mom")
+    plan = plan_driver("mom", [trailer, fridge], {}, drive)
+    assert plan.issues == []
+    first, second = (s for s in plan.stops if s.kind == "stay")
+    assert first.deadline == 1020 - early_for_drive(27) == 1011
+    assert second.deadline == 1080 - early_for_drive(15) == 1074
 
 
 def test_a_rider_from_home_doesnt_make_the_pick_up_late() -> None:
@@ -239,8 +261,8 @@ def test_a_rider_from_home_doesnt_make_the_pick_up_late() -> None:
 
 
 def test_a_few_seconds_late_is_not_late() -> None:
-    # Ben goes straight from soccer (ends 4:00) to piano (Arrive by 4:18, less 5 min for traffic
-    # on a 10-minute drive: aim for 4:13).
+    # Ben goes straight from soccer (ends 4:00) to piano (Arrive by 4:18, less 6 min for traffic
+    # on the 12- to 14-minute drive from soccer: aim for 4:12).
     soccer = RideEvent("soccer", "ben", "Soccer", "soccer", 900, 960, drop="dad", pick="mom")
     piano = RideEvent("piano", "ben", "Piano", "piano", 975, 1020, drop="mom", arrive_by=978)
 
@@ -249,8 +271,8 @@ def test_a_few_seconds_late_is_not_late() -> None:
             "mom", [soccer, piano], {}, lambda a, b: drive if {a, b} == {"soccer", "piano"} else 10
         ).issues
 
-    # 12 seconds late shows as 4:13 either way, so it isn't late.
-    assert issues(13.2) == []
+    # 12 seconds late shows as 4:12 either way, so it isn't late.
+    assert issues(12.2) == []
     (late,) = issues(13.6)
     assert late.kind == "late"
     # Still there by the 4:18 arrive-by time, so only the margin for traffic is gone: a heads-up

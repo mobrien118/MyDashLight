@@ -422,7 +422,8 @@ class IssueText:
 def arrive_at(event: RideEvent, settings: PlannerSettings, travel: TravelFn) -> int:
     """When the driver aims to have the kid there: a margin for traffic before the time they
     must be there (the Arrive by time, or else the start). Arrive by doesn't replace it, because
-    it's a different need: being there earlier than the event says."""
+    it's a different need: being there earlier than the event says. This is the margin for the
+    drive from home; a route coming from another stop gets the margin for that drive instead."""
     due = event.arrive_by if event.arrive_by is not None else event.start
     return due - arrive_early(event.loc, settings, travel)
 
@@ -581,10 +582,25 @@ def _route(
     at_events = [(k.t, k.event.out, k.event) for k in tasks if k.away and k.type == "drop"]
     back: list[Stop] = []
     # A pick-up gets the same margin for traffic as a drop-off (Marty, 2026-11-12), so the kid
-    # isn't left waiting when the drive runs slow. The driver waits there if it doesn't.
-    for st in stops:
+    # isn't left waiting when the drive runs slow. The driver waits there if it doesn't. The
+    # margin comes from the drive actually made to each stop, so a short hop from one stop to the
+    # next gets a short margin (Marty, 2026-12-21); a stop straight from home is as before.
+    # Another stop at the same place keeps the margin of the drive that got the car there.
+    early = 0
+    for i, st in enumerate(stops):
+        if i > 0 and (i == 1 or st.loc != stops[i - 1].loc):
+            early = (
+                settings.fixed_early
+                if settings.fixed_early is not None
+                else early_for_drive(travel(stops[i - 1].loc, st.loc))
+            )
+        e = st.event
+        if i == 0 or e is None:
+            continue
+        if st.kind in ("drop", "stay") and st.deadline is not None and e.takes is None:
+            st.deadline = (e.arrive_by if e.arrive_by is not None else e.start) - early
         if st.kind == "pick" and st.ready is not None:
-            st.aim = st.ready - arrive_early(st.loc, settings, travel)
+            st.aim = st.ready - early
 
     # Backward pass: the latest arrival and departure at each stop that still make every deadline.
     def backward(due: list[float]) -> list[float]:
