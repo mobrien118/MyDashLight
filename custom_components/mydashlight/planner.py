@@ -422,9 +422,29 @@ class IssueText:
 def arrive_at(event: RideEvent, settings: PlannerSettings, travel: TravelFn) -> int:
     """When the driver aims to have the kid there: a margin for traffic before the time they
     must be there (the Arrive by time, or else the start). Arrive by doesn't replace it, because
-    it's a different need: being there earlier than the event says."""
+    it's a different need: being there earlier than the event says. This is the margin for the
+    drive from home; a route coming from another stop gets the margin for that drive instead."""
     due = event.arrive_by if event.arrive_by is not None else event.start
     return due - arrive_early(event.loc, settings, travel)
+
+
+def late_by(issue: Issue) -> float:
+    """How late a "late" issue really is: minutes after the time the event is due (its Arrive by
+    time, or else its start), not after the target with its margin for traffic. Zero or less
+    when the driver still gets there in time, with only the margin gone. An errand has no
+    margin, so its target is the time it's due."""
+    s, e = issue.stop, issue.event
+    if issue.kind != "late" or s is None or e is None or s.arrive is None or s.deadline is None:
+        return issue.minutes or 0
+    if e.takes is not None:
+        return s.arrive - s.deadline
+    return s.arrive - (e.arrive_by if e.arrive_by is not None else e.start)
+
+
+def only_margin(issue: Issue) -> bool:
+    """A "late" issue where the driver still gets there in time, with no margin for traffic left:
+    a heads-up for the board, not a problem (Marty, 2026-12-21)."""
+    return issue.kind == "late" and late_by(issue) < LATE_AFTER
 
 
 def arrive_early(loc: str, settings: PlannerSettings, travel: TravelFn) -> int:
@@ -562,10 +582,25 @@ def _route(
     at_events = [(k.t, k.event.out, k.event) for k in tasks if k.away and k.type == "drop"]
     back: list[Stop] = []
     # A pick-up gets the same margin for traffic as a drop-off (Marty, 2026-11-12), so the kid
-    # isn't left waiting when the drive runs slow. The driver waits there if it doesn't.
-    for st in stops:
+    # isn't left waiting when the drive runs slow. The driver waits there if it doesn't. The
+    # margin comes from the drive actually made to each stop, so a short hop from one stop to the
+    # next gets a short margin (Marty, 2026-12-21); a stop straight from home is as before.
+    # Another stop at the same place keeps the margin of the drive that got the car there.
+    early = 0
+    for i, st in enumerate(stops):
+        if i > 0 and (i == 1 or st.loc != stops[i - 1].loc):
+            early = (
+                settings.fixed_early
+                if settings.fixed_early is not None
+                else early_for_drive(travel(stops[i - 1].loc, st.loc))
+            )
+        e = st.event
+        if i == 0 or e is None:
+            continue
+        if st.kind in ("drop", "stay") and st.deadline is not None and e.takes is None:
+            st.deadline = (e.arrive_by if e.arrive_by is not None else e.start) - early
         if st.kind == "pick" and st.ready is not None:
-            st.aim = st.ready - arrive_early(st.loc, settings, travel)
+            st.aim = st.ready - early
 
     # Backward pass: the latest arrival and departure at each stop that still make every deadline.
     def backward(due: list[float]) -> list[float]:
@@ -1310,13 +1345,21 @@ def issue_text(issue: Issue, labels: Labels) -> IssueText:
                 f"Leaving at {fmt(issue.segment.start)}{what} overlaps {b.title} until {fmt(b.end)}.",
             )
         case "late" if e and s and s.arrive is not None and s.deadline is not None:
-            target = f"the {fmt(s.deadline)} target"
-            if e.arrive_by is not None and e.arrive_by > s.deadline:
-                target += f", {minutes_text(e.arrive_by - s.deadline)} min before the {fmt(e.arrive_by)} arrive-by time"
-            target += "."
+            if only_margin(issue):
+                return IssueText(
+                    "No time to spare",
+                    f"{who} gets to {e.title} right at {fmt(s.arrive)}, with no time for traffic.",
+                    f"{who} gets there right at {fmt(s.arrive)}",
+                )
+            if e.takes is not None:
+                due = f"the {fmt(s.deadline)} latest stop time"
+            elif e.arrive_by is not None:
+                due = f"the {fmt(e.arrive_by)} arrive-by time"
+            else:
+                due = f"it starts at {fmt(e.start)}"
             return IssueText(
                 f"{kid} will be late to {e.title}",
-                f"{who} gets there at {fmt(s.arrive)}, {minutes_text(issue.minutes)} min after {target}",
+                f"{who} gets there at {fmt(s.arrive)}, {minutes_text(late_by(issue))} min after {due}.",
             )
         case "waiting" if e and s and s.arrive is not None:
             return IssueText(

@@ -21,6 +21,7 @@ from .planner import (
     Segment,
     TravelFn,
     issue_text,
+    only_margin,
     suggestions_for,
 )
 from .week import DayInput, WeekInput
@@ -114,7 +115,9 @@ def plan_day(
             k: {"name": labels.kid(k), "items": [_item(it, rides) for it in board.kid_items.get(k, [])]} for k in kids
         },
         "clashes": [{"kid": c.kid, "a": _item(c.a, rides), "b": _item(c.b, rides)} for c in board.clashes],
-        "issues": [issue(x, "problem") for x in board.plan.hard] + [issue(x, "heads_up") for x in board.plan.soft],
+        # Getting there in time with no margin for traffic left is a heads-up, not a problem.
+        "issues": [issue(x, "heads_up" if only_margin(x) else "problem") for x in board.plan.hard]
+        + [issue(x, "heads_up") for x in board.plan.soft],
         "score": _num(board.plan.score),
     }
 

@@ -181,7 +181,8 @@ def test_a_parent_at_an_event_leaves_it_partway_and_comes_back() -> None:
         "4:00  Gym, pick up Ben",
         "4:08  Home",
     ]
-    assert along[0]["lines"][1:3] == ["12:40  Leave Gym", "12:55  Dance, drop off Cleo"]
+    # The margin for traffic is from the drive actually made, gym to dance (Marty, 2026-12-21).
+    assert along[0]["lines"][1:3] == ["12:39  Leave Gym", "12:54  Dance, drop off Cleo"]
     assert not board_json(days[1])["expected"]["issues"]
 
 

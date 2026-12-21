@@ -36,7 +36,9 @@ from .planner import (
     busy_along,
     fmt,
     fmt12,
+    late_by,
     minutes_text,
+    only_margin,
     plan_all,
 )
 from .week import NO_ADDRESS, Where
@@ -628,8 +630,8 @@ def _card_lines(
             for x in plan.hard:
                 if x.event is None or x.event.id != e.id or x.driver != v:
                     continue
-                if side == "drop" and x.kind == "late":
-                    extra = f", {minutes_text(x.minutes)} min late"
+                if side == "drop" and x.kind == "late" and not only_margin(x):
+                    extra = f", {minutes_text(late_by(x))} min late"
                 if side == "pick" and x.kind == "waiting":
                     extra = f", waits {minutes_text(x.minutes)} min"
             tone: Tone = "problem" if extra else "normal"
@@ -694,10 +696,10 @@ def _own_lines(e: RideEvent, plan: DayPlan, labels: Labels) -> CardLines:
     assert e.own is not None
     p = plan[e.own]
     late = next(
-        (x for x in p.issues if x.kind == "late" and x.event is not None and x.event.id == e.id),
+        (x for x in p.issues if x.kind == "late" and x.event is not None and x.event.id == e.id and not only_margin(x)),
         None,
     )
-    extra = f", {minutes_text(late.minutes)} min late" if late else ""
+    extra = f", {minutes_text(late_by(late))} min late" if late else ""
     tone: Tone = "problem" if late else "normal"
     stop = next((st for st in p.stops if st.event is not None and st.event.id == e.id), None)
     there = next((g for g in stop.legs if g.type == "drive"), None) if stop else None

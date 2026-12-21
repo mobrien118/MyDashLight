@@ -567,12 +567,12 @@
             {
               "type": "home",
               "start": "10:30 AM",
-              "end": "2:47 PM"
+              "end": "2:46 PM"
             },
             {
               "type": "drive",
-              "start": "2:47 PM",
-              "end": "2:55 PM",
+              "start": "2:46 PM",
+              "end": "2:54 PM",
               "from": "home",
               "to": "gym",
               "kids": [],
@@ -580,7 +580,7 @@
             },
             {
               "type": "wait",
-              "start": "2:55 PM",
+              "start": "2:54 PM",
               "end": "3:00 PM",
               "loc": "gym",
               "kids": [],
@@ -905,12 +905,12 @@
             {
               "type": "home",
               "start": "5:09 PM",
-              "end": "7:47 PM"
+              "end": "7:46 PM"
             },
             {
               "type": "drive",
-              "start": "7:47 PM",
-              "end": "7:55 PM",
+              "start": "7:46 PM",
+              "end": "7:54 PM",
               "from": "home",
               "to": "gym",
               "kids": [],
@@ -918,7 +918,7 @@
             },
             {
               "type": "wait",
-              "start": "7:55 PM",
+              "start": "7:54 PM",
               "end": "8:00 PM",
               "loc": "gym",
               "kids": [],
@@ -1303,7 +1303,7 @@
             {
               "type": "wait",
               "start": "4:54 PM",
-              "end": "4:58 PM",
+              "end": "5:00 PM",
               "loc": "soccer",
               "kids": [
                 "ben"
@@ -1312,8 +1312,8 @@
             },
             {
               "type": "drive",
-              "start": "4:58 PM",
-              "end": "5:08 PM",
+              "start": "5:00 PM",
+              "end": "5:10 PM",
               "from": "soccer",
               "to": "football",
               "kids": [
@@ -1323,8 +1323,8 @@
             },
             {
               "type": "drive",
-              "start": "5:08 PM",
-              "end": "5:28 PM",
+              "start": "5:10 PM",
+              "end": "5:30 PM",
               "from": "football",
               "to": "home",
               "kids": [],
@@ -1332,13 +1332,13 @@
             },
             {
               "type": "home",
-              "start": "5:28 PM",
-              "end": "6:33 PM"
+              "start": "5:30 PM",
+              "end": "6:35 PM"
             },
             {
               "type": "drive",
-              "start": "6:33 PM",
-              "end": "6:53 PM",
+              "start": "6:35 PM",
+              "end": "6:55 PM",
               "from": "home",
               "to": "football",
               "kids": [],
@@ -1346,7 +1346,7 @@
             },
             {
               "type": "wait",
-              "start": "6:53 PM",
+              "start": "6:55 PM",
               "end": "7:00 PM",
               "loc": "football",
               "kids": [],
@@ -3296,7 +3296,7 @@
             {
               "type": "wait",
               "start": "1:25 PM",
-              "end": "1:28 PM",
+              "end": "1:29 PM",
               "loc": "party",
               "kids": [
                 "ben",
@@ -3306,8 +3306,8 @@
             },
             {
               "type": "drive",
-              "start": "1:28 PM",
-              "end": "1:43 PM",
+              "start": "1:29 PM",
+              "end": "1:44 PM",
               "from": "party",
               "to": "football",
               "kids": [
@@ -3318,7 +3318,7 @@
             },
             {
               "type": "stay",
-              "start": "1:43 PM",
+              "start": "1:44 PM",
               "end": "4:00 PM",
               "loc": "football",
               "kids": [
