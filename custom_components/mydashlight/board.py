@@ -424,7 +424,9 @@ def _outings(plan: DayPlan, d: str, busy: Mapping[str, Sequence[BusyBlock]], lab
                 jobs.append(("errand" if s.event.takes is not None else "go", place, [s.event.title]))
                 lines.append((f"{fmt(max(s.arrive, s.ready or 0))}  {place}, {s.event.title}", s.event))
             elif s.kind == "fetch":
-                lines.append((f"{at}  {home}, get " + " and ".join(labels.kid(x) for x in s.car), None))
+                # Only who gets in here: a kid picked up on the way is in the car already.
+                getting = [x for x in s.car if x not in p.stops[idx - 1].car] or s.car
+                lines.append((f"{at}  {home}, get " + and_list([labels.kid(x) for x in getting]), None))
             elif s.kind == "end":
                 lines.append((f"{at}  {home}", None))
             if gone is not None:

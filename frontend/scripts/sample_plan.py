@@ -73,7 +73,9 @@ DRIVE = {
 
 # day, kid (0-2) or kids at it together, id, title, place, start, end, drop, pick, stay, arrive_by,
 # along, recurring
-WEEK: list[tuple[int, int | tuple[int, ...], str, str, str, str, str, str, str, bool, str | None, tuple[int, ...], bool]] = [
+WEEK: list[
+    tuple[int, int | tuple[int, ...], str, str, str, str, str, str, str, bool, str | None, tuple[int, ...], bool]
+] = [
     (0, 0, "piano", "Piano", "piano", "3:45 PM", "4:30 PM", "mom", "mom", True, None, (), True),
     (0, 2, "soccer", "Soccer", "soccer", "5:00 PM", "6:30 PM", "dad", "mom", False, None, (), True),
     (0, 1, "football", "Football", "football", "5:30 PM", "7:00 PM", "dad", "dad", False, "5:15 PM", (), True),

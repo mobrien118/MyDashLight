@@ -12,9 +12,10 @@ and for the kids' names. Each event's title starts with who it's for:
 - **One name**: "Ava Piano" is Ava's, shown in her column as "Piano". Parents count too: "Robin
   Dentist" is Robin's own event.
 - **Several names**, joined by `&`, `,` or `+`: "Ben & Cleo Dentist" shows in both kids' columns.
-  It's one event, so its ride details are shared, and kids at the same event with the same driver
-  go in one car. Possessives and a dash or colon after the names are fine ("Ava's Recital",
-  "Robin - Dr Appt").
+  It's one event, planned once for both of them: one driver takes them in one car, and with Stay
+  the driver stays with them both and brings them both home. Each kid's card says how that kid
+  gets there, so one picked up from somewhere else on the way says so. Possessives and a dash or
+  colon after the names are fine ("Ava's Recital", "Robin - Dr Appt").
 - **Other names**: under **Configure > Names and planner timing**, each parent and kid can have
   other names, such as Mom and Dad, and there's a box for shortcuts that mean every kid. The kids'
   initials always work for all of them, so with Ava, Ben and Cleo, "AB&C Pictures" and "A, B & C

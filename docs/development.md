@@ -122,8 +122,12 @@ plan changes, including right after one of the actions above. The plan is what `
 for the next two weeks, plus:
 
 - `people`: the two drivers (`mom` and `dad`, with their names), the kids in order (each kid's
-  `id` is the one each event's `kid` uses), and the carpool names, for the app's
+  `id` is the one events list in `kids`), and the carpool names, for the app's
   pickers.
+
+Each of a day's `events` is one calendar event, however many kids it's for: `kids` lists them
+(empty on a parent's own event, which has `own`), and `lines` has what each column's card says,
+by kid id, or by the parent's id on their own event.
 - `status`: `ok` is false, with the `error`, when the last read of the calendars failed. The plan
   is then the last one that worked.
 

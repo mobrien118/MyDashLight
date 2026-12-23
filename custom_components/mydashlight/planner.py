@@ -236,7 +236,8 @@ class Issue:
             self.driver or "",
             self.event.id if self.event else "",
             self.side or "",
-            self.busy.title if self.busy else "",
+            # Two blocks with one title (Dentist, then Dentist again) are two problems.
+            f"{self.busy.title}@{self.busy.start}" if self.busy else "",
         ]
         if self.kid is not None:
             parts.append(self.kid)

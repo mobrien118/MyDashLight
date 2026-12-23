@@ -32,7 +32,7 @@ import {
   FOLD_H,
   type Board,
 } from "../src/layout.ts";
-import { OWN_COLOR, andList, compactLead, eventColor, goingWithout, ownerName, tripStops } from "../src/layout.ts";
+import { OWN_COLOR, andList, compactLead, eventColor, goingWithout, kidColors, ownerName, tripStops } from "../src/layout.ts";
 import { sampleWeek } from "./helpers.ts";
 import { clock } from "../src/format.ts";
 import type { PlanEvent } from "../src/types.ts";
@@ -703,6 +703,13 @@ test("whose event it is, by name and color", () => {
   assert.equal(ownerName(plan, soccer), "Cleo");
   assert.equal(eventColor(plan, golf), OWN_COLOR);
   assert.notEqual(eventColor(plan, soccer), OWN_COLOR);
+  // One event for two kids: whoever's card it was opened from, or both of them.
+  const story = dayOf("wed-story").events.find((e) => e.id === "wed-story")!;
+  const [ava, ben] = story.kids as [string, string];
+  assert.equal(ownerName(plan, story), "Ava and Ben");
+  assert.equal(ownerName(plan, story, ben), "Ben");
+  assert.equal(eventColor(plan, story, ben), kidColors(plan).get(ben));
+  assert.equal(eventColor(plan, story), kidColors(plan).get(ava));
   assert.equal(andList([]), "");
   assert.equal(andList(["Ben"]), "Ben");
   assert.equal(andList(["Ava", "Ben", "Robin"]), "Ava, Ben and Robin");

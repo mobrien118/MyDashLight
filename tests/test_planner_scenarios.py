@@ -238,9 +238,7 @@ def test_the_traffic_margin_is_from_the_drive_actually_made() -> None:
             frozenset({"trailer", "fridge"}): 15,
         }
     )
-    trailer = RideEvent(
-        "trailer", (), "Trailer", "trailer", 1020, 1050, drop="mom", pick="mom", stay=True, own="mom"
-    )
+    trailer = RideEvent("trailer", (), "Trailer", "trailer", 1020, 1050, drop="mom", pick="mom", stay=True, own="mom")
     fridge = RideEvent("fridge", (), "Fridge", "fridge", 1080, 1110, drop="mom", pick="mom", stay=True, own="mom")
     plan = plan_driver("mom", [trailer, fridge], {}, drive)
     assert plan.issues == []
@@ -341,7 +339,9 @@ def test_kids_with_somewhere_to_be_leave_home_again() -> None:
     )
     game = RideEvent("game", ("ben",), "Game", "field", 600, 660, drop="mom", pick="mom", stay=True, along=("cleo",))
     party = RideEvent("party", ("ava",), "Party", "party", 0, 690, drop=NOT_NEEDED, pick="mom")
-    golf = RideEvent("golf", ("ava",), "Golf", "golf", 840, 960, drop="mom", pick="mom", stay=True, along=("ben", "cleo"))
+    golf = RideEvent(
+        "golf", ("ava",), "Golf", "golf", 840, 960, drop="mom", pick="mom", stay=True, along=("ben", "cleo")
+    )
     plan = plan_all([game, party, golf], {}, drive)
     segments = plan["mom"].segments
     home = next(i for i, g in enumerate(segments) if g.type == "home")
@@ -391,7 +391,9 @@ def test_a_pick_up_driven_straight_on_still_has_its_time() -> None:
 
 def test_arrive_late_and_leave_late() -> None:
     # Marty, 2026-11-17: sometimes they get there late, or are picked up after the end.
-    game = RideEvent("game", ("ben",), "Game", "soccer", 960, 1020, drop="mom", pick="mom", arrive_by=975, leave_by=1035)
+    game = RideEvent(
+        "game", ("ben",), "Game", "soccer", 960, 1020, drop="mom", pick="mom", arrive_by=975, leave_by=1035
+    )
     assert game.out == 1035
     board = build_day([game], {}, travel, LABELS, kids=KIDS)
     lines = board.lines["game"]["ben"]
@@ -413,9 +415,7 @@ def test_a_kid_taken_along_while_busy_elsewhere_is_a_problem() -> None:
     # in the middle of Hip Hop. The car went home for her and everything after ran late, and
     # the board only showed a quiet clash.
     hiphop = RideEvent("hiphop", ("cleo",), "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom")
-    friend = RideEvent(
-        "friend", (), "Pick up Noah", "party", 1115, 1117, drop="mom", pick="mom", stay=True, own="mom"
-    )
+    friend = RideEvent("friend", (), "Pick up Noah", "party", 1115, 1117, drop="mom", pick="mom", stay=True, own="mom")
     ok = build_day([hiphop, friend], {}, travel, LABELS, kids=KIDS)
     board = build_day([hiphop, replace(friend, along=("cleo",))], {}, travel, LABELS, kids=KIDS)
     (issue,) = [x for x in board.plan.hard if x.kind == "alongBusy"]

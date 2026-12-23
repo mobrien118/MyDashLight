@@ -1,8 +1,9 @@
 """Turns a week of Google Calendar events into the planner's input for each day.
 
 Each kid's events (their lane of the shared calendar, see :mod:`.shared`) give the activities
-that need rides. Each parent's own events give the times they can't drive. Each lane is passed
-in as if it were that person's own calendar, by their id. Pure module, no Home Assistant imports.
+that need rides. An event naming several kids is in each of their lanes, and is one ride event
+for them all. Each parent's own events give the times they can't drive. Each lane is passed in
+as if it were that person's own calendar, by their id. Pure module, no Home Assistant imports.
 
 An event at home needs no ride. Nor does one with no address, or an online one, since it can
 happen anywhere, unless its notes name a driver.

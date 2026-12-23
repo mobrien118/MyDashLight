@@ -1,6 +1,6 @@
 """Colors events nobody is going to red in Google Calendar, and back when someone is again.
 
-An event counts as not going when every copy of it on the board is: its notes say
+An event counts as not going when every card for it on the board is: its notes say
 ``Attending: no`` (the board's "isn't going" button), or its title starts with the old "NO"
 prefix. Taking one person off a shared event that others still go to doesn't count.
 

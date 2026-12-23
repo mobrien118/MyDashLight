@@ -527,7 +527,7 @@ function planAll(events, busy) {
 }
 
 function issueKey(x) {
-  var parts = [x.kind, x.d || '', x.e ? x.e.id : '', x.end || '', x.b ? x.b.title : ''];
+  var parts = [x.kind, x.d || '', x.e ? x.e.id : '', x.end || '', x.b ? x.b.title + '@' + x.b.start : ''];
   if (x.kid != null) parts.push(x.kid);
   return parts.join('|');
 }
@@ -772,7 +772,11 @@ function buildDay(i, evs) {
         else if (s.kind === 'drop') lines.push(at + '  ' + place + ', drop off ' + k);
         else if (s.kind === 'stay') lines.push(at + '  ' + place + ', stay with ' + k);
         else if (s.kind === 'pick') lines.push(fmt(Math.max(s.arr, s.ready)) + '  ' + place + ', pick up ' + k);
-        else if (s.kind === 'fetch') lines.push(at + '  Home, get ' + s.car.map(function (x) { return K[x].name; }).join(' and '));
+        else if (s.kind === 'fetch') {
+          // Only who gets in here: a kid picked up on the way is in the car already.
+          var getting = s.car.filter(function (x) { return p.stops[idx - 1].car.indexOf(x) < 0; });
+          lines.push(at + '  Home, get ' + andList((getting.length ? getting : s.car).map(function (x) { return K[x].name; })));
+        }
         else if (s.kind === 'end') lines.push(at + '  Home');
         if (s.kind === 'stay' && s.after != null && s.after < o.en) lines.push(fmt(s.after) + '  Leave ' + place);
         if (gone != null) lines.push(fmt(gone) + '  Leave ' + place);
