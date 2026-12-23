@@ -190,7 +190,11 @@ async def test_a_parent_named_with_the_kids_takes_them(hass: HomeAssistant, goog
     written = {e["id"]: (e["stay"], e["along"]) for e in today["events"] if e["title"] == "Donuts"}
     assert written == {"donuts": (True, []), "donuts~2": (True, [])}
     dad = today["drivers"]["dad"]
-    assert [o["title"] for o in dad["outings"]] == ["Drive Ava and Ben to Donut Shop and stay"]
+    (trip,) = dad["outings"]
+    assert trip["title"] == "Drive Ava and Ben to Donut Shop and stay"
+    # Sam stays with them both, so nobody needs picking up at the end.
+    assert trip["lines"] == ["5:54  Donut Shop, stay with Ava and Ben", "7:15  Home"]
+    assert trip["riders"] == {AVA: "Leave home at 5:39 PM with Sam", BEN: "Leave home at 5:39 PM with Sam"}
     assert today["issues"] == []
     # Taking them isn't busy time on top. A call can happen anywhere, so it needs no ride.
     assert [b["title"] for b in dad["busy"]] == ["Call"]
