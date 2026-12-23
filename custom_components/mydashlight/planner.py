@@ -40,10 +40,15 @@ Side = Literal["drop", "pick"]
 
 @dataclass(frozen=True, slots=True)
 class RideEvent:
-    """One of a kid's activities, with who drives each way."""
+    """An activity, with who drives each way.
+
+    ``kids`` are everyone it's for (Marty, 2026-12-23): one event naming two kids is one event,
+    planned once, with both kids dropped off, stayed with and picked up together. A parent's own
+    event has none.
+    """
 
     id: str
-    kid: str
+    kids: tuple[str, ...]
     title: str
     loc: str
     start: int
@@ -60,8 +65,8 @@ class RideEvent:
     planner never routes it, and the board doesn't count it as a clash."""
     own: str | None = None
     """The driver whose own event this is, from their own calendar. They drive themselves
-    there and stay, so ``kid``, ``drop`` and ``pick`` are that driver too and ``stay`` is set.
-    The kids in ``along`` go too, leaving home in the car."""
+    there and stay, so ``drop`` and ``pick`` are that driver too and ``stay`` is set. The kids in
+    ``along`` go too, leaving home in the car."""
     parents: tuple[str, ...] = ()
     """Other drivers riding along: to a parent's own event, or on a kid's drop-off. They're
     busy for the trip."""
@@ -88,7 +93,16 @@ class RideEvent:
 
     def attends(self, kid: str) -> bool:
         """Whether ``kid`` is at this event: their own activity, or a parent's they go along to."""
-        return self.kid == kid or (self.own is not None and kid in self.along)
+        return kid in self.kids or (self.own is not None and kid in self.along)
+
+    @property
+    def who(self) -> tuple[str, ...]:
+        """Whose event it is: its kids, or the parent for their own."""
+        return (self.own,) if self.own is not None else self.kids
+
+    def shares(self, other: RideEvent) -> bool:
+        """Whether this event and ``other`` are for someone in common."""
+        return not set(self.who).isdisjoint(other.who)
 
 
 @dataclass(frozen=True, slots=True)
@@ -542,12 +556,12 @@ def _leave_partway(tasks: list[_Task]) -> None:
         e = k.event
         if k.type != "stay":
             continue
-        # The kids it's for: on any copy of it (the same place at an overlapping time). Kids along
-        # with the parent go where they go.
-        there = {e.kid} | {
-            x.event.kid for x in tasks if x.event.loc == e.loc and x.event.start < e.out and e.start < x.event.out
-        }
-        if any(o is not k and e.start < _when(o) < e.out and o.event.kid not in there for o in tasks):
+        # Who's there: the people it's for, and anyone at the same place then. Kids along with
+        # the parent go where they go.
+        there = set(e.who).union(
+            *(x.event.who for x in tasks if x.event.loc == e.loc and x.event.start < e.out and e.start < x.event.out)
+        )
+        if any(o is not k and e.start < _when(o) < e.out and not there.issuperset(o.event.who) for o in tasks):
             i = tasks.index(k)
             tasks[i : i + 1] = [_Task("drop", k.event, k.t, away=True), _Task("pick", k.event, k.event.out, away=True)]
 
@@ -732,7 +746,7 @@ def _route(
             dropped_home = []
         elif s.kind in ("pick", "stay") and s.event is not None and s.event.own is None:
             # Picked up again after an earlier ride ended at home: back in the car.
-            dropped_home = [k for k in dropped_home if k != s.event.kid]
+            dropped_home = [k for k in dropped_home if k not in s.event.kids]
         car_now = [k for k in s.car if k not in dropped_home]
         here = s.loc
         idle = dep - ready
@@ -827,8 +841,7 @@ def _needed_later(stops: Sequence[Stop], start: int) -> set[str]:
         if st.kind in ("fetch", "end"):
             break
         if st.event is not None and st.kind in ("drop", "stay"):
-            if st.event.own is None:
-                out.add(st.event.kid)
+            out.update(st.event.kids)
             out.update(st.event.along)
         if st.event is not None and st.kind == "pick":
             out.update(st.event.pick_along)
@@ -849,7 +862,7 @@ def _same_place_first(tasks: list[_Task], settings: PlannerSettings) -> None:
             a.type == "pick"
             and b.type != "pick"
             and a.event.loc == b.event.loc
-            and a.event.kid != b.event.kid
+            and not a.event.shares(b.event)
             and b.t - a.t <= settings.too_early
         ):
             tasks[q], tasks[q + 1] = b, a
@@ -875,7 +888,7 @@ def _nearby_first(
             and b.type != "pick"
             and b.event.own is None
             and a.event.loc != b.event.loc
-            and a.event.kid != b.event.kid
+            and not a.event.shares(b.event)
             and b.t - a.t <= settings.too_early
         ):
             swapped = [*tasks[:q], b, a, *tasks[q + 2 :]]
@@ -895,7 +908,7 @@ def _build_stops(tasks: list[_Task]) -> list[Stop]:
     # Where each kid dropped off on this route was left, and when their activity there ends.
     left: dict[str, tuple[str, int]] = {}
     for q, k in enumerate(tasks):
-        kid = k.event.kid
+        kids = k.event.kids
         nxt = tasks[q + 1] if q + 1 < len(tasks) else None
         if k.event.takes is not None and nxt is not None and nxt.type != "pick" and nxt.event.takes is None:
             # An errand on the way to a drop-off: the kids for it leave home before the errand,
@@ -903,7 +916,7 @@ def _build_stops(tasks: list[_Task]) -> list[Stop]:
             riders = (
                 list(nxt.event.along)
                 if nxt.event.own is not None
-                else [nxt.event.kid, *(a for a in dict.fromkeys(nxt.event.along) if a != nxt.event.kid)]
+                else [*nxt.event.kids, *(a for a in dict.fromkeys(nxt.event.along) if a not in nxt.event.kids)]
             )
             if any(r not in car for r in riders):
                 if stops[-1].loc != HOME:
@@ -939,37 +952,45 @@ def _build_stops(tasks: list[_Task]) -> list[Stop]:
             # A rider dropped off earlier on this route isn't at home, so nobody goes home for them.
             # Dropped off here and done by now, they get in; otherwise they stay where they are.
             here = [a for a in dict.fromkeys(k.event.along) if a in left]
-            missing = [a for a in dict.fromkeys(k.event.along) if a != kid and a not in car and a not in here]
-            if kid in car and missing:
+            missing = [a for a in dict.fromkeys(k.event.along) if a not in kids and a not in car and a not in here]
+            # The event's kids who aren't in the car are at home: the car goes home for them.
+            absent = [x for x in kids if x not in car]
+            if not absent and missing:
                 # Kids taken along who aren't in the car yet come from home.
                 if stops[-1].loc != HOME:
                     stops.append(Stop(HOME, "fetch"))
                 car += missing
                 stops[-1].car = list(car)
-            if kid not in car:
-                # Dropping off a kid who isn't in the car means collecting them from home first.
+            elif absent and len(absent) == len(kids):
+                # Dropping off kids who aren't in the car means collecting them from home first.
                 if stops[-1].loc != HOME:
                     stops.append(Stop(HOME, "fetch"))
-                car = [kid]
+                car = list(kids)
                 # The kids taken along on this drop-off leave home in the same car.
-                car += [a for a in dict.fromkeys(k.event.along) if a != kid and a not in here]
+                car += [a for a in dict.fromkeys(k.event.along) if a not in car and a not in here]
+                stops[-1].car = list(car)
+            elif absent:
+                # Some of them are in the car already: the rest, and the kids taken along, join at home.
+                if stops[-1].loc != HOME:
+                    stops.append(Stop(HOME, "fetch"))
+                car += [*absent, *missing]
                 stops[-1].car = list(car)
             for a in here:
                 if a not in car and left[a][0] == k.event.loc and left[a][1] <= k.t:
                     car.append(a)
                     del left[a]
-            car = [x for x in car if x != kid]
+            car = [x for x in car if x not in kids]
             stop = Stop(k.event.loc, k.type, event=k.event, deadline=k.t)
             if k.type == "drop":
-                left[kid] = (k.event.loc, k.event.out)
+                for x in kids:
+                    left[x] = (k.event.loc, k.event.out)
             if k.type == "stay":
                 stop.after = k.event.out
-                if kid not in car:
-                    car.append(kid)
+                car += [x for x in kids if x not in car]
             stop.car = list(car)
             stops.append(stop)
         else:
-            riders = [a for a in dict.fromkeys(k.event.pick_along) if a != kid and a not in car]
+            riders = [a for a in dict.fromkeys(k.event.pick_along) if a not in kids and a not in car]
             # A rider dropped off earlier on this route isn't at home, so nobody goes home for them.
             # Dropped off here and done by the pick-up, they get in; otherwise they stay where
             # they are.
@@ -985,9 +1006,10 @@ def _build_stops(tasks: list[_Task]) -> list[Stop]:
                 if left[a][0] == k.event.loc and left[a][1] <= k.event.out:
                     car.append(a)
                     del left[a]
-            if kid not in car:
-                car.append(kid)
-            left.pop(kid, None)
+            for x in kids:
+                if x not in car:
+                    car.append(x)
+                left.pop(x, None)
             stops.append(Stop(k.event.loc, "pick", list(car), event=k.event, ready=k.event.out))
     if stops[-1].loc != HOME:
         stops.append(Stop(HOME, "end"))
@@ -1219,9 +1241,9 @@ def busy_along(events: Sequence[RideEvent]) -> tuple[list[RideEvent], list[Issue
 
     def busy_at(e: RideEvent, kid: str, lo: float, hi: float) -> RideEvent | None:
         for a in events:
-            if a is e or a.own is not None or a.kid != kid or not a.attending:
+            if a is e or a.own is not None or kid not in a.kids or not a.attending:
                 continue
-            if a.id.split("~")[0] == e.id.split("~")[0] or a.loc == e.loc:
+            if a.loc == e.loc:
                 continue
             if a.start < hi and lo < a.out:
                 return a
@@ -1240,7 +1262,7 @@ def busy_along(events: Sequence[RideEvent]) -> tuple[list[RideEvent], list[Issue
         )
         for side, kids, lo, hi in sides:
             for k in dict.fromkeys(kids):
-                a = busy_at(e, k, lo, hi) if k != e.kid else None
+                a = busy_at(e, k, lo, hi) if k not in e.kids else None
                 if a is not None:
                     issues.append(Issue("alongBusy", event=e, side=side, kid=k, other=a))
                     kids[:] = [x for x in kids if x != k]
@@ -1276,15 +1298,14 @@ def with_rides_along(
     event or on a kid's drop-off or pick-up: from leaving home until back home."""
     out = {d: list(blocks) for d, blocks in busy.items()}
 
-    # One busy block per parent per calendar event: kids named on one event each have a copy
-    # of it, all riding in the same car, so the trips overlap (Marty, 2026-11-18: five blocks
+    # One busy block per parent per event where its trips overlap (Marty, 2026-11-18: five blocks
     # for one dinner). Trips that don't overlap, there and later back, stay apart.
     along: dict[tuple[str, str], list[BusyBlock]] = {}
 
     def add(p: str, driver: str, leave: float, home: float, title: str, event_id: str) -> None:
         if p not in drivers or p == driver:
             return
-        group = along.setdefault((p, event_id.split("~")[0]), [])
+        group = along.setdefault((p, event_id), [])
         new = BusyBlock(math.floor(leave), math.ceil(home), title)
         while True:
             hit = next((b for b in group if b.start <= new.end and new.start <= b.end), None)
@@ -1326,8 +1347,19 @@ def with_rides_along(
 
 
 def who_of(e: RideEvent, labels: Labels) -> str:
-    """The name of whoever an event is for: the kid, or the parent for their own event."""
-    return labels.driver(e.own) if e.own is not None else labels.kid(e.kid)
+    """The names of whoever an event is for: its kids, or the parent for their own event."""
+    return labels.driver(e.own) if e.own is not None else kid_names(e.kids, labels)
+
+
+def kid_names(kids: Sequence[str], labels: Labels) -> str:
+    """ "Ava", "Ava and Ben", "Ava, Ben and Cleo"."""
+    return and_list([labels.kid(k) for k in kids])
+
+
+def and_list(names: Sequence[str]) -> str:
+    if len(names) < 2:
+        return "".join(names)
+    return ", ".join(names[:-1]) + " and " + names[-1]
 
 
 def issue_text(issue: Issue, labels: Labels) -> IssueText:
@@ -1374,10 +1406,11 @@ def issue_text(issue: Issue, labels: Labels) -> IssueText:
             return IssueText(f"No pick-up for {kid}", f"{e.title} {ends}{_at(e, labels)}.")
         case "early" if e and s and s.arrive is not None:
             mins = minutes_text(issue.minutes)
+            waits = "wait" if len(e.who) > 1 else "waits"
             return IssueText(
-                f"{kid} waits {mins} min",
+                f"{kid} {waits} {mins} min",
                 f"{who} gets {kid} to {e.title} at {fmt(s.arrive)}, well before the {fmt(e.start)} start.",
-                f"{kid} waits {mins} min at {e.title}",
+                f"{kid} {waits} {mins} min at {e.title}",
             )
         case "tight" if e and issue.at is not None:
             return IssueText(
@@ -1442,15 +1475,14 @@ def apply_change(
     drivers: Sequence[str] = DEFAULT_DRIVERS,
 ) -> list[RideEvent]:
     """Return the events with one change applied."""
-    if change.field == "leave_by":
-        # Leave by is saved on the calendar event, so every kid's copy of it (id~2, ...) gets it.
-        base, when = change.event_id.split("~")[0], change.value
-        assert isinstance(when, int)
-        return [replace(e, leave_by=when) if e.id.split("~")[0] == base else e for e in events]
     new_events: list[RideEvent] = []
     for e in events:
         if e.id != change.event_id:
             new_events.append(e)
+            continue
+        if change.field == "leave_by":
+            assert isinstance(change.value, int)
+            new_events.append(replace(e, leave_by=change.value))
             continue
         n = e
         if change.field == "along":
@@ -1483,7 +1515,7 @@ def suggestions_for(
 ) -> list[Suggestion]:
     """Single changes that clear this issue without adding a worse one, best first."""
     cands: list[tuple[str | None, Change, str]] = []
-    along_kid: dict[Change, str] = {}
+    along_kids: dict[Change, tuple[str, ...]] = {}
     if issue.kind == "unassigned" and issue.event is not None and issue.side is not None:
         verb = " drops off" if issue.side == "drop" else " picks up"
         for drv in drivers:
@@ -1501,7 +1533,7 @@ def suggestions_for(
                 for o in others:
                     cands.append(
                         (
-                            f"{labels.driver(o)} does {labels.kid(e.kid)}’s {leg}",
+                            f"{labels.driver(o)} does {who_of(e, labels)}’s {leg}",
                             Change(e.id, side, o),
                             o,
                         )
@@ -1512,22 +1544,23 @@ def suggestions_for(
                 continue
             for f in events:
                 gap = arrive_at(e, settings, travel) - arrive_at(f, settings, travel)
-                if f is e or f.drop != d or f.kid == e.kid or not 0 <= gap <= settings.take_along_window:
+                if f is e or f.drop != d or f.shares(e) or not 0 <= gap <= settings.take_along_window:
                     continue
                 if f.own is not None:
                     continue
-                if e.kid in f.along:
+                add = tuple(k for k in e.kids if k not in f.along)
+                if not add:
                     continue
-                change = Change(f.id, "along", (*f.along, e.kid))
+                change = Change(f.id, "along", (*f.along, *add))
                 cands.append((None, change, d))
-                along_kid[change] = e.kid
+                along_kids[change] = add
         # Leave an event early for the same kid's next one that starts before it ends, in time
         # to get there straight from it, with a few minutes to spare (Marty, 2026-11-13). On the 5 minutes.
         for f in events:
             if f.own is not None or (f.pick != d and f.drop != d):
                 continue
             for g in events:
-                if g is f or g.own is not None or g.kid != f.kid or g.drop != d or not f.start < g.start < f.out:
+                if g is f or g.own is not None or not g.shares(f) or g.drop != d or not f.start < g.start < f.out:
                     continue
                 t = math.floor((arrive_at(g, settings, travel) - travel(f.loc, g.loc) - settings.tight_slack) / 5) * 5
                 if f.start < t < f.out:
@@ -1541,11 +1574,11 @@ def suggestions_for(
         if key in {x.key for x in p.hard} or len(p.hard) >= len(base.hard):
             continue
         if label is None:
-            kid = along_kid[change]
-            # Only offer it when the kid really does ride along on someone else's trip.
-            if not any(g.type == "drive" and kid in g.kids[1:] for g in p[who].segments):
+            kids = along_kids[change]
+            # Only offer it when the kids really do ride along on someone else's trip.
+            if not any(g.type == "drive" and any(k in g.kids[1:] for k in kids) for g in p[who].segments):
                 continue
-            label = f"Take {labels.kid(kid)} along"
+            label = f"Take {kid_names(kids, labels)} along"
         extra = [x for x in p.soft if x.key not in base_soft]
         delta = p[who].drive - base[who].drive
         if extra:

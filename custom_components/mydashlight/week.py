@@ -259,11 +259,11 @@ def build_week(
         for p, spans in one.spans.items():
             one.homes[p] = max(spans, key=lambda s: s[0])[2]
 
-    def locate(location: str, day: date, person: str) -> tuple[str, str]:
-        """An event's place key and the address to look up, for someone on a day: a place
-        given only by name is near the hotel when they're away, or when every parent is."""
+    def locate(location: str, day: date, people: Sequence[str]) -> tuple[str, str]:
+        """An event's place key and the address to look up, for the people it's for on a day: a
+        place given only by name is near the hotel when one of them is away, or when every parent is."""
         away = [s for s in stays if s.covers(day)]
-        st = next((s for s in away if person in s.people), None)
+        st = next((s for s in away if any(p in s.people for p in people)), None)
         target = by_day.get(day)
         if st is None and away and target is not None and roles.busy and all(p in target.homes for p in roles.busy):
             st = away[0]
@@ -277,147 +277,149 @@ def build_week(
         as_written.add(key)
         return key, location
 
+    # One event naming several kids is in each of their lanes. It's planned once, for them all.
+    shared: dict[tuple[str, str], tuple[CalendarEvent, list[str]]] = {}
     for kid in roles.kids:
         for ev in sorted(events.get(kid.calendar_id, ()), key=_sort_key):
             if ev.all_day or ev.declined:
                 continue
-            assert isinstance(ev.start, datetime)
-            assert isinstance(ev.end, datetime)
-            first = ev.start.astimezone(tz).date()
-            start = _minutes(ev.start, first, tz)
-            end = max(_minutes(ev.end, first, tz), start)
-            title, skipped = skip_prefix(ev.title or NO_TITLE)
-            notes = parse_notes(ev.description, directory, start, end)
-            written = human_notes(ev.description)
-            if skipped:
-                notes = replace(notes, attending=False)
-            notes = _kid_notes(notes, kid.calendar_id)
-            base_id = ev.id
-            no_ride_unless_named = False
-            kind = where(ev.location or "", home_address)
-            if kind == "home":
-                # Home needs no ride, whatever the notes say.
-                loc = HOME
-                notes = replace(
-                    notes,
-                    drop=NOT_NEEDED,
-                    pick=NOT_NEEDED,
-                    stay=False,
-                    arrive_by=None,
-                    leave_by=None,
-                    drop_riders=(),
-                    pick_riders=(),
-                    travel=None,
+            shared.setdefault((ev.calendar_id, ev.id), (ev, []))[1].append(kid.calendar_id)
+    for ev, named in sorted(shared.values(), key=lambda item: _sort_key(item[0])):
+        kids = tuple(named)
+        assert isinstance(ev.start, datetime)
+        assert isinstance(ev.end, datetime)
+        first = ev.start.astimezone(tz).date()
+        start = _minutes(ev.start, first, tz)
+        end = max(_minutes(ev.end, first, tz), start)
+        title, skipped = skip_prefix(ev.title or NO_TITLE)
+        notes = parse_notes(ev.description, directory, start, end)
+        written = human_notes(ev.description)
+        if skipped:
+            notes = replace(notes, attending=False)
+        notes = _kid_notes(notes, kids)
+        base_id = ev.id
+        no_ride_unless_named = False
+        kind = where(ev.location or "", home_address)
+        if kind == "home":
+            # Home needs no ride, whatever the notes say.
+            loc = HOME
+            notes = replace(
+                notes,
+                drop=NOT_NEEDED,
+                pick=NOT_NEEDED,
+                stay=False,
+                arrive_by=None,
+                leave_by=None,
+                drop_riders=(),
+                pick_riders=(),
+                travel=None,
+            )
+        elif kind == "place":
+            if ev.id in escorts and notes.attending:
+                notes = _escorted(notes, tuple(escorts[ev.id]))
+                riders = {notes.drop, notes.pick, *notes.drop_riders, *notes.pick_riders}
+                taking.update((ev.id, p) for p in escorts[ev.id] if p in riders)
+            loc, lookup = locate(ev.location or "", first, kids)
+            places.setdefault(loc, lookup)
+            short.setdefault(loc, short_place(ev.location or ""))
+        else:
+            loc = ""
+            if notes.drop == UNASSIGNED and notes.pick == UNASSIGNED:
+                # It can happen anywhere. Naming a driver in the notes plans it after all.
+                notes = replace(notes, drop=NOT_NEEDED, pick=NOT_NEEDED)
+                no_ride_unless_named = True
+        if not notes.attending:
+            # Still shown, but nobody drives and nothing clashes with it.
+            notes = replace(
+                notes,
+                drop=NOT_NEEDED,
+                pick=NOT_NEEDED,
+                stay=False,
+                arrive_by=None,
+                leave_by=None,
+                drop_riders=(),
+                pick_riders=(),
+            )
+        riding = _sides(notes, directory)
+        pieces: list[tuple[date, RideEvent, tuple[Side, ...]]] = []
+        if end <= NEXT_MORNING:
+            pieces.append(
+                (
+                    first,
+                    RideEvent(base_id, kids, title, loc, start, end, **riding),
+                    ("drop", "pick"),
                 )
-            elif kind == "place":
-                if ev.id in escorts and notes.attending:
-                    notes = _escorted(notes, tuple(escorts[ev.id]))
-                    riders = {notes.drop, notes.pick, *notes.drop_riders, *notes.pick_riders}
-                    taking.update((ev.id, p) for p in escorts[ev.id] if p in riders)
-                loc, lookup = locate(ev.location or "", first, kid.calendar_id)
-                places.setdefault(loc, lookup)
-                short.setdefault(loc, short_place(ev.location or ""))
-            else:
-                loc = ""
-                if notes.drop == UNASSIGNED and notes.pick == UNASSIGNED:
-                    # It can happen anywhere. Naming a driver in the notes plans it after all.
-                    notes = replace(notes, drop=NOT_NEEDED, pick=NOT_NEEDED)
-                    no_ride_unless_named = True
-            if not notes.attending:
-                # Still shown, but nobody drives and nothing clashes with it.
-                notes = replace(
-                    notes,
-                    drop=NOT_NEEDED,
-                    pick=NOT_NEEDED,
-                    stay=False,
-                    arrive_by=None,
-                    leave_by=None,
-                    drop_riders=(),
-                    pick_riders=(),
+            )
+        else:
+            last = ev.end.astimezone(tz).date()
+            pieces.append(
+                (
+                    first,
+                    RideEvent(
+                        base_id,
+                        kids,
+                        title,
+                        loc,
+                        start,
+                        max(start, DAY),
+                        drop=notes.drop,
+                        pick=NOT_NEEDED,
+                        arrive_by=notes.arrive_by,
+                        along=riding["along"],
+                        parents=riding["parents"],
+                        attending=notes.attending,
+                    ),
+                    ("drop",),
                 )
-            riding = _sides(notes, directory)
-            pieces: list[tuple[date, RideEvent, tuple[Side, ...]]] = []
-            if end <= NEXT_MORNING:
-                pieces.append(
-                    (
-                        first,
-                        RideEvent(base_id, kid.calendar_id, title, loc, start, end, **riding),
-                        ("drop", "pick"),
-                    )
+            )
+            pieces.append(
+                (
+                    last,
+                    RideEvent(
+                        base_id,
+                        kids,
+                        title,
+                        loc,
+                        0,
+                        _minutes(ev.end, last, tz),
+                        drop=NOT_NEEDED,
+                        pick=notes.pick,
+                        pick_along=riding["pick_along"],
+                        pick_parents=riding["pick_parents"],
+                        attending=notes.attending,
+                    ),
+                    ("pick",),
                 )
-            else:
-                last = ev.end.astimezone(tz).date()
-                pieces.append(
-                    (
-                        first,
-                        RideEvent(
-                            base_id,
-                            kid.calendar_id,
-                            title,
-                            loc,
-                            start,
-                            max(start, DAY),
-                            drop=notes.drop,
-                            pick=NOT_NEEDED,
-                            arrive_by=notes.arrive_by,
-                            along=riding["along"],
-                            parents=riding["parents"],
-                            attending=notes.attending,
-                        ),
-                        ("drop",),
-                    )
-                )
-                pieces.append(
-                    (
-                        last,
-                        RideEvent(
-                            base_id,
-                            kid.calendar_id,
-                            title,
-                            loc,
-                            0,
-                            _minutes(ev.end, last, tz),
-                            drop=NOT_NEEDED,
-                            pick=notes.pick,
-                            pick_along=riding["pick_along"],
-                            pick_parents=riding["pick_parents"],
-                            attending=notes.attending,
-                        ),
-                        ("pick",),
-                    )
-                )
-            for day, ride, sides in pieces:
-                target = by_day.get(day)
-                if target is None:
-                    continue
-                ride_id = _unique_id(base_id, target.refs)
-                if not ride.loc:
-                    key = f"{NO_ADDRESS}{ride_id}"
-                    places[key] = title
-                    short[key] = title
-                    ride = replace(ride, id=ride_id, loc=key)
-                elif ride_id != ride.id:
-                    ride = replace(ride, id=ride_id)
-                target.events.append(ride)
-                target.refs[ride_id] = EventRef(
-                    ev.calendar_id,
-                    ev.id,
-                    ev.etag,
-                    ev.recurring_id,
-                    sides,
-                    ev.popups,
-                    ev.private,
-                    color=ev.color,
-                    no_ride_unless_named=no_ride_unless_named,
-                    notes=written,
-                )
-                if notes.problems:
-                    target.problems[ride_id] = notes.problems
-                if notes.travel is not None and "drop" in sides:
-                    overrides[ride.loc] = max(overrides.get(ride.loc, 0), notes.travel)
-
-    for target in by_day.values():
-        _ride_together(target)
+            )
+        for day, ride, sides in pieces:
+            target = by_day.get(day)
+            if target is None:
+                continue
+            ride_id = _unique_id(base_id, target.refs)
+            if not ride.loc:
+                key = f"{NO_ADDRESS}{ride_id}"
+                places[key] = title
+                short[key] = title
+                ride = replace(ride, id=ride_id, loc=key)
+            elif ride_id != ride.id:
+                ride = replace(ride, id=ride_id)
+            target.events.append(ride)
+            target.refs[ride_id] = EventRef(
+                ev.calendar_id,
+                ev.id,
+                ev.etag,
+                ev.recurring_id,
+                sides,
+                ev.popups,
+                ev.private,
+                color=ev.color,
+                no_ride_unless_named=no_ride_unless_named,
+                notes=written,
+            )
+            if notes.problems:
+                target.problems[ride_id] = notes.problems
+            if notes.travel is not None and "drop" in sides:
+                overrides[ride.loc] = max(overrides.get(ride.loc, 0), notes.travel)
 
     # A parent's own event at a place, at a set time on one day: they drive themselves there,
     # stay, and drive back, maybe with kids or the other parent along. Anything else on their
@@ -445,7 +447,7 @@ def build_week(
                 own = (
                     None
                     if ev.id in kid_event_ids
-                    else _own_event(ev, driver, directory, tz, home_address, partial(locate, person=driver))
+                    else _own_event(ev, driver, directory, tz, home_address, partial(locate, people=(driver,)))
                 )
                 # An errand counts even when marked Free: it only takes a few minutes of the time.
                 if not ev.busy and (own is None or own[1].takes is None):
@@ -502,7 +504,7 @@ def build_week(
                     target.events.append(
                         RideEvent(
                             ride_id,
-                            driver,
+                            (),
                             title,
                             key,
                             block.start,
@@ -683,33 +685,6 @@ def _trips(
     return out
 
 
-def _ride_together(day: DayInput) -> None:
-    """Kids at the same event with the same driver go in the same car.
-
-    One event naming several kids is one ride: the first kid's drop-off takes the others
-    along, and when the driver stays, only the last one's stop is the wait, so the drop-offs
-    all come first.
-    """
-    groups: dict[tuple[str, str], list[int]] = {}
-    for i, e in enumerate(day.events):
-        ref = day.refs.get(e.id)
-        if ref is not None and e.own is None and e.takes is None:
-            groups.setdefault((ref.calendar_id, ref.event_id), []).append(i)
-    for idx in groups.values():
-        rides = [day.events[i] for i in idx]
-        if len(rides) < 2 or len({(e.start, e.loc) for e in rides}) > 1:
-            continue
-        drivers = {e.drop for e in rides}
-        if len(drivers) == 1 and next(iter(drivers)) not in (UNASSIGNED, NOT_NEEDED):
-            first = rides[0]
-            along = tuple(dict.fromkeys((*first.along, *(e.kid for e in rides[1:]))))
-            day.events[idx[0]] = replace(first, along=along)
-        if any(e.stay for e in rides) and len({(e.drop, e.pick) for e in rides}) == 1:
-            for i in idx[:-1]:
-                day.events[i] = replace(day.events[i], stay=False)
-            day.events[idx[-1]] = replace(day.events[idx[-1]], stay=True)
-
-
 def _escorted(notes: RideNotes, parents: tuple[str, ...]) -> RideNotes:
     """A kid's notes when the event also names the parents going: the first named drives, with
     the rest along, on each side the notes leave open. Driving both ways, they stay."""
@@ -781,7 +756,7 @@ def _own_event(
     side = driver if attending else NOT_NEEDED
     ride = RideEvent(
         ev.id,
-        driver,
+        (),
         title,
         locate(ev.location or "", first)[0] if locate else place_key(ev.location or ""),
         start,
@@ -802,8 +777,8 @@ def _own_event(
     return first, ride, notes
 
 
-def _kid_notes(notes: RideNotes, kid: str) -> RideNotes:
-    """Who rides along on a kid's event, each side.
+def _kid_notes(notes: RideNotes, kids: Sequence[str]) -> RideNotes:
+    """Who rides along on an event for ``kids``, each side.
 
     The people after the driver on a Drop-off or Pick-up line ride along on that side. An old
     Take along line counts as riders on the drop-off. With Stay, everyone stays, so riders
@@ -814,8 +789,8 @@ def _kid_notes(notes: RideNotes, kid: str) -> RideNotes:
     problems = list(notes.problems)
     if notes.takes is not None:
         problems.append("Takes: errands go on a parent’s own calendar")
-    drop = tuple(r for r in dict.fromkeys((*notes.drop_riders, *notes.along)) if r != kid)
-    pick = tuple(r for r in notes.pick_riders if r != kid)
+    drop = tuple(r for r in dict.fromkeys((*notes.drop_riders, *notes.along)) if r not in kids)
+    pick = tuple(r for r in notes.pick_riders if r not in kids)
     if notes.stay and notes.drop == notes.pick:
         if pick and set(pick) != set(drop):
             problems.append("Stay: everyone stays, so the Drop-off and Pick-up should name the same riders")
@@ -833,7 +808,7 @@ def _minutes(moment: datetime, day: date, tz: tzinfo) -> int:
 
 
 def _unique_id(event_id: str, taken: Iterable[str]) -> str:
-    # One event can name two kids. Each kid gets their own ride event.
+    # The same event on both parents' calendars as only busy time is a ride event for each.
     used = set(taken)
     if event_id not in used:
         return event_id

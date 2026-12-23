@@ -1355,7 +1355,7 @@ export class MyDashLightBoard extends LitElement {
   /** Opens the same panel from the ride editor, to change who an event on the board is for. */
   private changeForPick(plan: Plan, day: PlanDay, e: PlanEvent): void {
     const who = plan.who?.[e.event_id];
-    const people = who?.people ?? [e.own ?? e.kid];
+    const people = who?.people ?? (e.own ? [e.own] : e.kids);
     this.closeEditor();
     this.forPick = {
       day: day.date,
@@ -1876,36 +1876,33 @@ export class MyDashLightBoard extends LitElement {
 
   /** "Isn't going this time" and "is going after all": always just this time, whatever the
    * editor's scope says for the other settings, as the button reads. */
-  private setAttending(e: PlanEvent, attending: boolean): void {
+  private setAttending(e: PlanEvent, attending: boolean, who: string | undefined): void {
     if (!this.backend || (e.attending !== false) === attending) return;
     const b = this.backend;
     const plan = this.plan;
-    const rest = !attending && plan ? goingWithout(plan, e) : null;
+    const rest = !attending && plan && who ? goingWithout(plan, e, who) : null;
     if (rest && plan) {
       // Others are still going: take just this one off, so it isn't called off for everyone.
-      const name = ownerName(plan, e);
+      const name = ownerName(plan, e, who);
       const all = plan.who?.[e.event_id]?.people ?? [];
-      // Their copy is gone once they're off, so putting them back goes through someone else's.
-      const other = this.findAnyCopy(e, rest);
+      const day = this.plan?.days.find((d) => d.events.some((x) => x.id === e.id))?.date;
       void this.save("attending", attending, async () => {
         await b.setPeople(e.id, rest, "this");
         this.closeEditor();
         this.showToast(
           `Saved. ${name} is off ${e.title} now.`,
-          other ? () => void this.save("attending", true, () => b.setPeople(other, all, "this")) : null,
+          // By the time it's undone the plan has the event again without them, maybe under
+          // another id (a parent's busy time on both parents' calendars is a card for each).
+          () => {
+            const now = this.plan?.days.find((d) => d.date === day)?.events.find((x) => x.event_id === e.event_id && x.calendar_id === e.calendar_id);
+            if (now) void this.save("attending", true, () => b.setPeople(now.id, all, "this"));
+          },
         );
       });
       return;
     }
     // The editor stays open on it, with "is going after all" to take it back.
     void this.save("attending", attending, () => b.setAttending(e.id, attending, "this"));
-  }
-
-  /** Another person's copy of the same event on the same day, for a change after this one's is gone. */
-  private findAnyCopy(e: PlanEvent, people: string[]): string | null {
-    const day = this.plan?.days.find((d) => d.events.some((x) => x.id === e.id));
-    const copy = day?.events.find((x) => x.event_id === e.event_id && x.id !== e.id && people.includes(x.own ?? x.kid));
-    return copy?.id ?? null;
   }
 
   /** Staying means the same parent both ways, so turning it on puts `driver` on both sides too. */
@@ -2379,7 +2376,7 @@ export class MyDashLightBoard extends LitElement {
         ${plan.days.map((d) => {
           const problems = problemCount(d);
           const n = d.events.length;
-          const dots = d.events.slice(0, 4).map((e) => (e.own ? OWN_COLOR.color : (colors.get(e.kid)?.color ?? kidColor(0).color)));
+          const dots = d.events.slice(0, 4).map((e) => (e.own ? OWN_COLOR.color : (colors.get(e.kids[0] ?? "")?.color ?? kidColor(0).color)));
           const label = `${dayLabel(d.date)}: ${n ? `${n} ${n === 1 ? "activity" : "activities"}` : "nothing planned"}${problems ? `, ${problems} to sort out` : ""}`;
           return html`<button
             type="button"
@@ -2612,16 +2609,8 @@ export class MyDashLightBoard extends LitElement {
 
   private renderBoard(b: Board): TemplateResult {
     const sel = this.sel;
-    // Each kid's copy of one calendar event lights up together: it's one event to change.
-    const found = sel ? this.findEvent(sel) : null;
-    const selIds = new Set(
-      !found
-        ? []
-        : found.event.own
-          ? [found.event.id]
-          : found.day.events.filter((x) => !x.own && x.event_id === found.event.event_id).map((x) => x.id),
-    );
-    const isSel = (t: Target | null): boolean => !!t && !!sel && t.day === sel.day && selIds.has(t.event);
+    // An event's card in each kid's column lights up together: it's one event to change.
+    const isSel = (t: Target | null): boolean => !!t && !!sel && t.day === sel.day && t.event === sel.event;
     const pinned = b.dayHeads.find((h) => h.date === this.pinDay) ?? b.dayHeads[0];
     const W = b.width;
     // The columns end with the last day. The room under them only lets that day scroll up to the
@@ -3957,8 +3946,11 @@ export class MyDashLightBoard extends LitElement {
     if (!found) return html``;
     const { day, event: e } = found;
     const drivers = driverIds(plan);
-    const color = eventColor(plan, e);
-    const owner = ownerName(plan, e);
+    const col = this.sel?.who;
+    const color = eventColor(plan, e, col);
+    const owner = ownerName(plan, e, col);
+    // Opened from Needs attention rather than one kid's card, it's about them all.
+    const all = !col && !e.own && e.kids.length > 1;
     const busy = !!this.pending;
     const pendingValue = (key: string): unknown => (this.pending?.key === key ? this.pending.value : undefined);
 
@@ -4044,9 +4036,8 @@ export class MyDashLightBoard extends LitElement {
     const riders = (s: Side | "both", driver: string): TemplateResult | typeof nothing => {
       const pend = pendingValue(`along-${s}`);
       const cur = pend !== undefined ? (pend as string[]) : s === "pick" ? (e.pick_along ?? []) : e.along;
-      // Kids at this same event have it as their own ride, so they aren't riders on it.
-      const atIt = new Set(day.events.filter((x) => x.event_id === e.event_id && !x.own).map((x) => x.kid));
-      const choices = [...kidIds(plan).filter((k) => k !== e.kid && !atIt.has(k)), ...drivers.filter((d) => d !== driver)];
+      // Kids at this event have it as their own ride, so they aren't riders on it.
+      const choices = [...kidIds(plan).filter((k) => !e.kids.includes(k)), ...drivers.filter((d) => d !== driver)];
       if (!choices.length) return nothing;
       const label = s === "both" ? "Riding along, both ways" : "Riding along";
       return html`<div class="field-sub">
@@ -4242,6 +4233,7 @@ export class MyDashLightBoard extends LitElement {
     if (e.actual_end != null && e.actual_end !== e.end) notes.push(`Actual end: ${laterText(e.actual_end - e.end)}`);
     const attendPend = pendingValue("attending");
     const attending = attendPend !== undefined ? Boolean(attendPend) : e.attending !== false;
+    const going = attending ? `${owner} ${all ? "aren’t" : "isn’t"} going this time` : `${owner} ${all ? "are" : "is"} going after all`;
     if (e.attending === false) notes.splice(0, notes.length, "Attending: no");
     const copy = copyOf(plan, e);
     if (copy) notes.push(`From: ${copy.feed_name}`);
@@ -4275,8 +4267,8 @@ export class MyDashLightBoard extends LitElement {
             : `Not going, so it doesn’t block ${owner}’s time, and ${owner} can drive then.`}
           ${why}
         </p>
-        <button type="button" class="chip clear" ?disabled=${busy} @click=${() => this.setAttending(e, !attending)}>
-          ${attending ? `${owner} isn’t going this time` : `${owner} is going after all`}
+        <button type="button" class="chip clear" ?disabled=${busy} @click=${() => this.setAttending(e, !attending, col)}>
+          ${going}
         </button>
         ${e.problems.length
           ? html`<p class="field-hint bad">These lines in the notes couldn’t be read: ${e.problems.join("; ")}</p>`
@@ -4351,10 +4343,10 @@ export class MyDashLightBoard extends LitElement {
 `
         : html`<p class="field-hint">
             Not going this time. It stays on the board, crossed out, with no rides planned, and it doesn’t count as a clash.
-            Its ride settings stay saved, so they all come back when ${owner} is going again.
+            Its ride settings stay saved, so they all come back when ${owner} ${all ? "are" : "is"} going again.
           </p>`}
-      <button type="button" class="chip clear" ?disabled=${busy} @click=${() => this.setAttending(e, !attending)}>
-        ${attending ? `${owner} isn’t going this time` : `${owner} is going after all`}
+      <button type="button" class="chip clear" ?disabled=${busy} @click=${() => this.setAttending(e, !attending, col)}>
+        ${going}
       </button>
       ${e.problems.length
         ? html`<p class="field-hint bad">These lines in the notes couldn’t be read: ${e.problems.join("; ")}</p>`

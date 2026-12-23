@@ -21,7 +21,7 @@ import math
 from typing import Any, Final
 
 from .google import REMINDER_MARK
-from .planner import UNASSIGNED, fmt, fmt12
+from .planner import UNASSIGNED, and_list, fmt, fmt12
 from .week import DayInput
 
 NO_DRIVER_AHEAD: Final = timedelta(hours=6)
@@ -158,7 +158,7 @@ def missing_rides(
         d = date.fromisoformat(day["date"])
         kids = day.get("kids", {})
         for e in day["events"]:
-            kid = kids.get(e["kid"], {}).get("name", e["kid"])
+            kid = and_list([kids.get(k, {}).get("name", k) for k in e["kids"]])
             place = e.get("short_place") or e["title"]
             for side in e["sides"]:
                 if e[side] != UNASSIGNED:

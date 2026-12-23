@@ -16,7 +16,9 @@
    "events": [
     {
      "id": "piano",
-     "kid": "kid-a@group.calendar.google.com",
+     "kids": [
+      "kid-a@group.calendar.google.com"
+     ],
      "title": "Piano",
      "place": "piano studio, 410 elm st",
      "place_name": "Piano studio, 410 Elm St",
@@ -50,19 +52,23 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Robin stays · leaves 3:30",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 4:40 with Robin",
-       "tone": "normal"
+      "kid-a@group.calendar.google.com": {
+       "drop": {
+        "text": "Robin stays · leaves 3:30",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 4:40 with Robin",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "soccer",
-     "kid": "kid-c@group.calendar.google.com",
+     "kids": [
+      "kid-c@group.calendar.google.com"
+     ],
      "title": "Soccer",
      "place": "soccer fields, 2200 park rd",
      "place_name": "Soccer fields, 2200 Park Rd",
@@ -96,19 +102,23 @@
      "problems": [],
      "notes": "Bring shin guards and a full water bottle.\nField 3, by the north lot.",
      "lines": {
-      "drop": {
-       "text": "Leaves 4:20 with Sam",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 6:45 with Robin",
-       "tone": "normal"
+      "kid-c@group.calendar.google.com": {
+       "drop": {
+        "text": "Leaves 4:20 with Sam",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 6:45 with Robin",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "football",
-     "kid": "kid-b@group.calendar.google.com",
+     "kids": [
+      "kid-b@group.calendar.google.com"
+     ],
      "title": "Football",
      "place": "football field, 90 stadium dr",
      "place_name": "Football field, 90 Stadium Dr",
@@ -142,19 +152,23 @@
      "problems": [],
      "notes": "Wear the white practice jersey.\n\nCoach Ray: 555-0142",
      "lines": {
-      "drop": {
-       "text": "Leaves 4:50 with Sam",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 7:20 with Sam",
-       "tone": "normal"
+      "kid-b@group.calendar.google.com": {
+       "drop": {
+        "text": "Leaves 4:50 with Sam",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 7:20 with Sam",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "volley",
-     "kid": "kid-a@group.calendar.google.com",
+     "kids": [
+      "kid-a@group.calendar.google.com"
+     ],
      "title": "Volleyball",
      "place": "middle school gym, 15 school ln",
      "place_name": "Middle school gym, 15 School Ln",
@@ -188,19 +202,23 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Goes with Dustin",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "No ride home yet",
-       "tone": "pending"
+      "kid-a@group.calendar.google.com": {
+       "drop": {
+        "text": "Goes with Dustin",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "No ride home yet",
+        "tone": "pending"
+       }
       }
      }
     },
     {
      "id": "tutor",
-     "kid": "kid-b@group.calendar.google.com",
+     "kids": [
+      "kid-b@group.calendar.google.com"
+     ],
      "title": "Math tutor",
      "place": "home",
      "place_name": "Home",
@@ -234,11 +252,13 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "At home",
-       "tone": "muted"
-      },
-      "pick": null
+      "kid-b@group.calendar.google.com": {
+       "drop": {
+        "text": "At home",
+        "tone": "muted"
+       },
+       "pick": null
+      }
      }
     }
    ],
@@ -874,7 +894,9 @@
    "events": [
     {
      "id": "fri-soccer",
-     "kid": "kid-c@group.calendar.google.com",
+     "kids": [
+      "kid-c@group.calendar.google.com"
+     ],
      "title": "Soccer practice",
      "place": "soccer fields, 2200 park rd",
      "place_name": "Soccer fields, 2200 Park Rd",
@@ -908,19 +930,23 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Leaves 4:40 with Robin",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 6:15 with Robin",
-       "tone": "normal"
+      "kid-c@group.calendar.google.com": {
+       "drop": {
+        "text": "Leaves 4:40 with Robin",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 6:15 with Robin",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "fri-party",
-     "kid": "kid-b@group.calendar.google.com",
+     "kids": [
+      "kid-b@group.calendar.google.com"
+     ],
      "title": "Birthday party",
      "place": "liam's house, 31 oak ct",
      "place_name": "Liam's house, 31 Oak Ct",
@@ -954,19 +980,23 @@
      "problems": [],
      "notes": "Gift is in the hall closet. Liam turns 9.\nPickup at the side gate.",
      "lines": {
-      "drop": {
-       "text": "Leaves 5:46 with Sam",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 8:39 with Sam",
-       "tone": "normal"
+      "kid-b@group.calendar.google.com": {
+       "drop": {
+        "text": "Leaves 5:46 with Sam",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 8:39 with Sam",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "fri-sit",
-     "kid": "kid-a@group.calendar.google.com",
+     "kids": [
+      "kid-a@group.calendar.google.com"
+     ],
      "title": "Babysitting",
      "place": "next door, 12 maple ave",
      "place_name": "Next door, 12 Maple Ave",
@@ -1000,11 +1030,13 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "No ride needed",
-       "tone": "muted"
-      },
-      "pick": null
+      "kid-a@group.calendar.google.com": {
+       "drop": {
+        "text": "No ride needed",
+        "tone": "muted"
+       },
+       "pick": null
+      }
      }
     }
    ],
@@ -1495,7 +1527,9 @@
    "events": [
     {
      "id": "sat-tourney",
-     "kid": "kid-a@group.calendar.google.com",
+     "kids": [
+      "kid-a@group.calendar.google.com"
+     ],
      "title": "Volleyball tournament",
      "place": "middle school gym, 15 school ln",
      "place_name": "Middle school gym, 15 School Ln",
@@ -1529,19 +1563,23 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Goes with the Cunninghams",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 3:08 with Sam",
-       "tone": "normal"
+      "kid-a@group.calendar.google.com": {
+       "drop": {
+        "text": "Goes with the Cunninghams",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 3:08 with Sam",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "sat-soccer",
-     "kid": "kid-c@group.calendar.google.com",
+     "kids": [
+      "kid-c@group.calendar.google.com"
+     ],
      "title": "Soccer game",
      "place": "soccer fields, 2200 park rd",
      "place_name": "Soccer fields, 2200 Park Rd",
@@ -1575,19 +1613,23 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Sam stays · leaves 8:25",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 10:30 with Sam",
-       "tone": "normal"
+      "kid-c@group.calendar.google.com": {
+       "drop": {
+        "text": "Sam stays · leaves 8:25",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 10:30 with Sam",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "sat-football",
-     "kid": "kid-b@group.calendar.google.com",
+     "kids": [
+      "kid-b@group.calendar.google.com"
+     ],
      "title": "Football game",
      "place": "football field, 90 stadium dr",
      "place_name": "Football field, 90 Stadium Dr",
@@ -1621,13 +1663,15 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Robin stays · leaves 10:15",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 1:20 with Robin",
-       "tone": "normal"
+      "kid-b@group.calendar.google.com": {
+       "drop": {
+        "text": "Robin stays · leaves 10:15",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 1:20 with Robin",
+        "tone": "normal"
+       }
       }
      }
     }
@@ -2035,7 +2079,9 @@
    "events": [
     {
      "id": "sun-youth",
-     "kid": "kid-a@group.calendar.google.com",
+     "kids": [
+      "kid-a@group.calendar.google.com"
+     ],
      "title": "Youth group",
      "place": "church, 7 chapel way",
      "place_name": "Church, 7 Chapel Way",
@@ -2069,19 +2115,21 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Leaves 5:43 with Robin",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "No ride home yet",
-       "tone": "pending"
+      "kid-a@group.calendar.google.com": {
+       "drop": {
+        "text": "Leaves 5:43 with Robin",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "No ride home yet",
+        "tone": "pending"
+       }
       }
      }
     },
     {
      "id": "sun-golf",
-     "kid": "dad",
+     "kids": [],
      "title": "Golf",
      "place": "golf course, 500 fairway dr",
      "place_name": "Golf course, 500 Fairway Dr",
@@ -2118,19 +2166,21 @@
      "problems": [],
      "notes": "Tee time 1:10. Clubs are in the garage.",
      "lines": {
-      "drop": {
-       "text": "Leaves 12:37",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 4:18",
-       "tone": "normal"
+      "dad": {
+       "drop": {
+        "text": "Leaves 12:37",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 4:18",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "sun-rounds",
-     "kid": "mom",
+     "kids": [],
      "title": "Grand rounds",
      "place": "?sun-rounds",
      "place_name": "Grand rounds",
@@ -2164,11 +2214,13 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Can’t drive then",
-       "tone": "muted"
-      },
-      "pick": null
+      "mom": {
+       "drop": {
+        "text": "Can’t drive then",
+        "tone": "muted"
+       },
+       "pick": null
+      }
      }
     }
    ],
@@ -2507,7 +2559,9 @@
    "events": [
     {
      "id": "mon-piano",
-     "kid": "kid-a@group.calendar.google.com",
+     "kids": [
+      "kid-a@group.calendar.google.com"
+     ],
      "title": "Piano",
      "place": "piano studio, 410 elm st",
      "place_name": "Piano studio, 410 Elm St",
@@ -2543,19 +2597,23 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Leaves 3:30 with Robin",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 4:40 with Robin",
-       "tone": "normal"
+      "kid-a@group.calendar.google.com": {
+       "drop": {
+        "text": "Leaves 3:30 with Robin",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 4:40 with Robin",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "mon-football",
-     "kid": "kid-b@group.calendar.google.com",
+     "kids": [
+      "kid-b@group.calendar.google.com"
+     ],
      "title": "Football",
      "place": "football field, 90 stadium dr",
      "place_name": "Football field, 90 Stadium Dr",
@@ -2589,19 +2647,21 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Leaves 5:05 with Robin",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Picked up 7:00 by Sam",
-       "tone": "normal"
+      "kid-b@group.calendar.google.com": {
+       "drop": {
+        "text": "Leaves 5:05 with Robin",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Picked up 7:00 by Sam",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "mon-cleaners",
-     "kid": "dad",
+     "kids": [],
      "title": "Pick up dry cleaning",
      "place": "dry cleaners, 40 main st",
      "place_name": "Dry cleaners, 40 Main St",
@@ -2635,13 +2695,15 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Stop at 7:09",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 7:26",
-       "tone": "normal"
+      "dad": {
+       "drop": {
+        "text": "Stop at 7:09",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 7:26",
+        "tone": "normal"
+       }
       }
      }
     }
@@ -3182,7 +3244,9 @@
    "events": [
     {
      "id": "tue-soccer",
-     "kid": "kid-c@group.calendar.google.com",
+     "kids": [
+      "kid-c@group.calendar.google.com"
+     ],
      "title": "Soccer",
      "place": "soccer fields, 2200 park rd",
      "place_name": "Soccer fields, 2200 Park Rd",
@@ -3216,19 +3280,23 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Leaves 4:40 with Robin",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Picked up 6:30 by Sam",
-       "tone": "normal"
+      "kid-c@group.calendar.google.com": {
+       "drop": {
+        "text": "Leaves 4:40 with Robin",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Picked up 6:30 by Sam",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "tue-art",
-     "kid": "kid-c@group.calendar.google.com",
+     "kids": [
+      "kid-c@group.calendar.google.com"
+     ],
      "title": "Art class",
      "place": "dance studio, 88 main st",
      "place_name": "Dance studio, 88 Main St",
@@ -3262,19 +3330,23 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Leaves 5:44 with Sam",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 7:11 with Sam",
-       "tone": "normal"
+      "kid-c@group.calendar.google.com": {
+       "drop": {
+        "text": "Leaves 5:44 with Sam",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 7:11 with Sam",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "tue-volley",
-     "kid": "kid-a@group.calendar.google.com",
+     "kids": [
+      "kid-a@group.calendar.google.com"
+     ],
      "title": "Volleyball",
      "place": "middle school gym, 15 school ln",
      "place_name": "Middle school gym, 15 School Ln",
@@ -3308,19 +3380,21 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Goes with the Smiths",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 8:08 with Robin",
-       "tone": "normal"
+      "kid-a@group.calendar.google.com": {
+       "drop": {
+        "text": "Goes with the Smiths",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 8:08 with Robin",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "tue-book",
-     "kid": "mom",
+     "kids": [],
      "title": "Book club",
      "place": "library, 3 book ln",
      "place_name": "Library, 3 Book Ln",
@@ -3354,13 +3428,15 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Leaves 9:45",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 11:40",
-       "tone": "normal"
+      "mom": {
+       "drop": {
+        "text": "Leaves 9:45",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 11:40",
+        "tone": "normal"
+       }
       }
      }
     }
@@ -3930,8 +4006,71 @@
    "date": "2026-11-11",
    "events": [
     {
+     "id": "wed-story",
+     "kids": [
+      "kid-a@group.calendar.google.com",
+      "kid-b@group.calendar.google.com"
+     ],
+     "title": "Story time",
+     "place": "library, 3 book ln",
+     "place_name": "Library, 3 Book Ln",
+     "short_place": "Library",
+     "where": "place",
+     "attending": true,
+     "start": 600,
+     "end": 660,
+     "drop": "mom",
+     "pick": "mom",
+     "stay": true,
+     "arrive_by": null,
+     "leave_by": null,
+     "actual_start": null,
+     "actual_end": null,
+     "along": [],
+     "pick_along": [],
+     "own": null,
+     "takes": null,
+     "planned": null,
+     "sides": [
+      "drop",
+      "pick"
+     ],
+     "calendar_id": "kid-a@group.calendar.google.com",
+     "event_id": "wed-story-google",
+     "recurring": false,
+     "no_ride_unless_named": false,
+     "busy_only": false,
+     "busy_why": null,
+     "problems": [],
+     "notes": "",
+     "lines": {
+      "kid-a@group.calendar.google.com": {
+       "drop": {
+        "text": "Robin stays · leaves 9:45",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 11:10 with Robin",
+        "tone": "normal"
+       }
+      },
+      "kid-b@group.calendar.google.com": {
+       "drop": {
+        "text": "Robin stays · leaves 9:45",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 11:10 with Robin",
+        "tone": "normal"
+       }
+      }
+     }
+    },
+    {
      "id": "wed-dance",
-     "kid": "kid-c@group.calendar.google.com",
+     "kids": [
+      "kid-c@group.calendar.google.com"
+     ],
      "title": "Dance",
      "place": "dance studio, 88 main st",
      "place_name": "Dance studio, 88 Main St",
@@ -3965,19 +4104,23 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Leaves 3:44 with Robin",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 5:11 with Robin",
-       "tone": "normal"
+      "kid-c@group.calendar.google.com": {
+       "drop": {
+        "text": "Leaves 3:44 with Robin",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 5:11 with Robin",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "wed-football",
-     "kid": "kid-b@group.calendar.google.com",
+     "kids": [
+      "kid-b@group.calendar.google.com"
+     ],
      "title": "Football",
      "place": "football field, 90 stadium dr",
      "place_name": "Football field, 90 Stadium Dr",
@@ -4011,19 +4154,21 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Leaves 5:05 with Sam",
-       "tone": "normal"
-      },
-      "pick": {
-       "text": "Home 7:20 with Sam",
-       "tone": "normal"
+      "kid-b@group.calendar.google.com": {
+       "drop": {
+        "text": "Leaves 5:05 with Sam",
+        "tone": "normal"
+       },
+       "pick": {
+        "text": "Home 7:20 with Sam",
+        "tone": "normal"
+       }
       }
      }
     },
     {
      "id": "wed-rental",
-     "kid": "dad",
+     "kids": [],
      "title": "Car rental",
      "place": "?wed-rental",
      "place_name": "Airport",
@@ -4057,11 +4202,13 @@
      "problems": [],
      "notes": "",
      "lines": {
-      "drop": {
-       "text": "Can’t drive then",
-       "tone": "muted"
-      },
-      "pick": null
+      "dad": {
+       "drop": {
+        "text": "Can’t drive then",
+        "tone": "muted"
+       },
+       "pick": null
+      }
      }
     }
    ],
@@ -4070,10 +4217,64 @@
    "drivers": {
     "mom": {
      "name": "Robin",
-     "leave": 944,
-     "drive": 44,
-     "trips": 2,
+     "leave": 585,
+     "drive": 64,
+     "trips": 3,
      "segments": [
+      {
+       "type": "drive",
+       "start": 585,
+       "end": 595,
+       "from": "home",
+       "to": "library, 3 book ln",
+       "place": null,
+       "kids": [
+        "kid-a@group.calendar.google.com",
+        "kid-b@group.calendar.google.com"
+       ],
+       "event": null,
+       "serves": "wed-story",
+       "overlaps_busy": false
+      },
+      {
+       "type": "stay",
+       "start": 595,
+       "end": 660,
+       "from": null,
+       "to": null,
+       "place": "library, 3 book ln",
+       "kids": [],
+       "event": "wed-story",
+       "serves": "wed-story",
+       "overlaps_busy": false
+      },
+      {
+       "type": "drive",
+       "start": 660,
+       "end": 670,
+       "from": "library, 3 book ln",
+       "to": "home",
+       "place": null,
+       "kids": [
+        "kid-a@group.calendar.google.com",
+        "kid-b@group.calendar.google.com"
+       ],
+       "event": null,
+       "serves": "wed-story",
+       "overlaps_busy": false
+      },
+      {
+       "type": "home",
+       "start": 670,
+       "end": 944,
+       "from": null,
+       "to": null,
+       "place": null,
+       "kids": [],
+       "event": null,
+       "serves": null,
+       "overlaps_busy": false
+      },
       {
        "type": "drive",
        "start": 944,
@@ -4153,15 +4354,55 @@
      ],
      "outings": [
       {
+       "start": 585,
+       "end": 670,
+       "lead": "Leave 9:45",
+       "title": "Drive Ava and Ben to Library and stay",
+       "lines": [
+        "9:55  Library, stay with Ava and Ben",
+        "11:00  Leave Library",
+        "11:10  Home"
+       ],
+       "line_events": [
+        "wed-story",
+        "wed-story",
+        null
+       ],
+       "kids": [
+        "kid-a@group.calendar.google.com",
+        "kid-b@group.calendar.google.com"
+       ],
+       "warn": null,
+       "target": "wed-story",
+       "first_drop": "wed-story",
+       "riders": {
+        "kid-a@group.calendar.google.com": "Leave home at 9:45 AM with Robin",
+        "kid-b@group.calendar.google.com": "Leave home at 9:45 AM with Robin"
+       },
+       "go": {
+        "from": "home",
+        "from_name": "home",
+        "to": "library, 3 book ln",
+        "to_name": "Library",
+        "due": 600,
+        "via_home": false
+       },
+       "parents": {},
+       "solo": false,
+       "home": "Home"
+      },
+      {
        "start": 944,
        "end": 966,
        "lead": "Leave 3:44",
        "title": "Drive Cleo to Dance studio",
        "lines": [
+        "3:44  Home, get Cleo",
         "3:55  Dance studio, drop off Cleo",
         "4:06  Home"
        ],
        "line_events": [
+        null,
         "wed-dance",
         null
        ],
@@ -4180,7 +4421,7 @@
         "to": "dance studio, 88 main st",
         "to_name": "Dance studio",
         "due": 960,
-        "via_home": false
+        "via_home": true
        },
        "parents": {},
        "solo": false,
@@ -4404,6 +4645,50 @@
    "rides": [
     {
      "index": 0,
+     "kid": "kid-a@group.calendar.google.com",
+     "driver": "mom",
+     "start": 585,
+     "end": 595,
+     "own": true,
+     "serves": [
+      "wed-story"
+     ]
+    },
+    {
+     "index": 1,
+     "kid": "kid-b@group.calendar.google.com",
+     "driver": "mom",
+     "start": 585,
+     "end": 595,
+     "own": true,
+     "serves": [
+      "wed-story"
+     ]
+    },
+    {
+     "index": 2,
+     "kid": "kid-a@group.calendar.google.com",
+     "driver": "mom",
+     "start": 660,
+     "end": 670,
+     "own": true,
+     "serves": [
+      "wed-story"
+     ]
+    },
+    {
+     "index": 3,
+     "kid": "kid-b@group.calendar.google.com",
+     "driver": "mom",
+     "start": 660,
+     "end": 670,
+     "own": true,
+     "serves": [
+      "wed-story"
+     ]
+    },
+    {
+     "index": 4,
      "kid": "kid-c@group.calendar.google.com",
      "driver": "mom",
      "start": 944,
@@ -4414,7 +4699,7 @@
      ]
     },
     {
-     "index": 1,
+     "index": 5,
      "kid": "kid-c@group.calendar.google.com",
      "driver": "mom",
      "start": 1020,
@@ -4425,7 +4710,7 @@
      ]
     },
     {
-     "index": 2,
+     "index": 6,
      "kid": "kid-b@group.calendar.google.com",
      "driver": "dad",
      "start": 1025,
@@ -4436,7 +4721,7 @@
      ]
     },
     {
-     "index": 3,
+     "index": 7,
      "kid": "kid-b@group.calendar.google.com",
      "driver": "dad",
      "start": 1140,
@@ -4450,11 +4735,40 @@
    "kids": {
     "kid-a@group.calendar.google.com": {
      "name": "Ava",
-     "items": []
+     "items": [
+      {
+       "type": "act",
+       "start": 600,
+       "end": 660,
+       "clash": false,
+       "event": "wed-story"
+      },
+      {
+       "type": "ride",
+       "start": 585,
+       "end": 595,
+       "clash": false,
+       "ride": 0
+      },
+      {
+       "type": "ride",
+       "start": 660,
+       "end": 670,
+       "clash": false,
+       "ride": 2
+      }
+     ]
     },
     "kid-b@group.calendar.google.com": {
      "name": "Ben",
      "items": [
+      {
+       "type": "act",
+       "start": 600,
+       "end": 660,
+       "clash": false,
+       "event": "wed-story"
+      },
       {
        "type": "act",
        "start": 1050,
@@ -4464,17 +4778,31 @@
       },
       {
        "type": "ride",
+       "start": 585,
+       "end": 595,
+       "clash": false,
+       "ride": 1
+      },
+      {
+       "type": "ride",
+       "start": 660,
+       "end": 670,
+       "clash": false,
+       "ride": 3
+      },
+      {
+       "type": "ride",
        "start": 1025,
        "end": 1045,
        "clash": false,
-       "ride": 2
+       "ride": 6
       },
       {
        "type": "ride",
        "start": 1140,
        "end": 1160,
        "clash": false,
-       "ride": 3
+       "ride": 7
       }
      ]
     },
@@ -4493,21 +4821,21 @@
        "start": 944,
        "end": 955,
        "clash": false,
-       "ride": 0
+       "ride": 4
       },
       {
        "type": "ride",
        "start": 1020,
        "end": 1031,
        "clash": false,
-       "ride": 1
+       "ride": 5
       }
      ]
     }
    },
    "clashes": [],
    "issues": [],
-   "score": 124
+   "score": 144
   }
  ],
  "people": {

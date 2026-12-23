@@ -9,9 +9,19 @@ export interface CardLine {
   tone: Tone;
 }
 
+/** A card's ride lines: how they get there, and home. */
+export interface CardLines {
+  drop: CardLine | null;
+  pick: CardLine | null;
+}
+
 export interface PlanEvent {
   id: string;
-  kid: string;
+  /**
+   * The kids it's for (0.37 and later): one event naming several kids is one event, planned
+   * once, with a card in each of their columns. Empty on a parent's own event.
+   */
+  kids: string[];
   title: string;
   place: string;
   place_name: string;
@@ -53,12 +63,13 @@ export interface PlanEvent {
   problems: string[];
   /** What people wrote in the event's notes, without MyDashLight's blocks: "" for none (0.23 and later). */
   notes?: string;
-  lines: { drop: CardLine | null; pick: CardLine | null };
+  /** What each column's card says, by kid id, or by the parent's id on their own event. */
+  lines: Record<string, CardLines>;
   /** False when the kid is skipping this one: no rides, no issues, no clashes. Older plans leave it out. */
   attending?: boolean;
   /**
-   * A parent's own event: their driver id. They drive themselves and stay, so `kid`, `drop` and
-   * `pick` are that driver too. Null on a kid's event; older plans leave it out.
+   * A parent's own event: their driver id. They drive themselves and stay, so `drop` and `pick`
+   * are that driver too. Null on a kid's event; older plans leave it out.
    */
   own?: string | null;
   /** A parent's errand: the minutes it takes, any time from `start` to `end`. */

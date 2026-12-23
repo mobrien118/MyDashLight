@@ -90,7 +90,7 @@ async def test_a_parents_busy_time_can_be_marked_not_going(hass: HomeAssistant, 
 
     assert google.patches[-1][3] == {"description": "--- Rides ---\nOvernight: no\nAttending: no"}
     trip = planned(entry, "trip")
-    assert (trip["attending"], trip["lines"]["drop"]["text"]) == (False, "Not attending")
+    assert (trip["attending"], trip["lines"]["mom"]["drop"]["text"]) == (False, "Not attending")
     days = entry.runtime_data.coordinator.data.days
     assert all(b["event"] != "trip" for d in days for b in d["drivers"]["mom"]["busy"])
 
@@ -173,7 +173,7 @@ async def test_leave_by(hass: HomeAssistant, google: FakeGoogle) -> None:
     event = planned(entry, "piano")
     assert event["leave_by"] == 16 * 60 + 30
     # Picked up when Ava has to leave, not at the 5:00 end.
-    assert event["lines"]["pick"]["text"].startswith("Home 4:")
+    assert event["lines"][AVA]["pick"]["text"].startswith("Home 4:")
 
     await call(hass, "set_leave_by", event="piano")
     assert planned(entry, "piano")["leave_by"] is None

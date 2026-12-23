@@ -9,7 +9,9 @@
           {
             "id": "piano",
             "day": 0,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Piano",
             "loc": "piano",
             "start": 945,
@@ -22,7 +24,9 @@
           {
             "id": "soccer",
             "day": 0,
-            "kid": "cleo",
+            "kids": [
+              "cleo"
+            ],
             "title": "Soccer",
             "loc": "soccer",
             "start": 1020,
@@ -35,7 +39,9 @@
           {
             "id": "football",
             "day": 0,
-            "kid": "ben",
+            "kids": [
+              "ben"
+            ],
             "title": "Football",
             "loc": "football",
             "start": 1050,
@@ -48,7 +54,9 @@
           {
             "id": "volley",
             "day": 0,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Volleyball",
             "loc": "gym",
             "start": 1095,
@@ -275,7 +283,9 @@
           {
             "id": "fri-soccer",
             "day": 1,
-            "kid": "cleo",
+            "kids": [
+              "cleo"
+            ],
             "title": "Soccer practice",
             "loc": "soccer",
             "start": 1020,
@@ -288,7 +298,9 @@
           {
             "id": "fri-party",
             "day": 1,
-            "kid": "ben",
+            "kids": [
+              "ben"
+            ],
             "title": "Birthday party",
             "loc": "party",
             "start": 1080,
@@ -301,7 +313,9 @@
           {
             "id": "fri-sit",
             "day": 1,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Babysitting",
             "loc": "nextdoor",
             "start": 1110,
@@ -454,7 +468,9 @@
           {
             "id": "sat-tourney",
             "day": 2,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Volleyball tournament",
             "loc": "gym",
             "start": 480,
@@ -467,7 +483,9 @@
           {
             "id": "sat-soccer",
             "day": 2,
-            "kid": "cleo",
+            "kids": [
+              "cleo"
+            ],
             "title": "Soccer game",
             "loc": "soccer",
             "start": 540,
@@ -480,7 +498,9 @@
           {
             "id": "sat-football",
             "day": 2,
-            "kid": "ben",
+            "kids": [
+              "ben"
+            ],
             "title": "Football game",
             "loc": "football",
             "start": 660,
@@ -612,7 +632,9 @@
           {
             "id": "sun-youth",
             "day": 3,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Youth group",
             "loc": "church",
             "start": 1080,
@@ -700,7 +722,9 @@
           {
             "id": "mon-piano",
             "day": 4,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Piano",
             "loc": "piano",
             "start": 945,
@@ -713,7 +737,9 @@
           {
             "id": "mon-football",
             "day": 4,
-            "kid": "ben",
+            "kids": [
+              "ben"
+            ],
             "title": "Football",
             "loc": "football",
             "start": 1050,
@@ -843,7 +869,9 @@
           {
             "id": "tue-soccer",
             "day": 5,
-            "kid": "cleo",
+            "kids": [
+              "cleo"
+            ],
             "title": "Soccer",
             "loc": "soccer",
             "start": 1020,
@@ -856,7 +884,9 @@
           {
             "id": "tue-volley",
             "day": 5,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Volleyball",
             "loc": "gym",
             "start": 1095,
@@ -984,7 +1014,9 @@
           {
             "id": "wed-dance",
             "day": 6,
-            "kid": "cleo",
+            "kids": [
+              "cleo"
+            ],
             "title": "Dance",
             "loc": "dance",
             "start": 960,
@@ -997,7 +1029,9 @@
           {
             "id": "wed-football",
             "day": 6,
-            "kid": "ben",
+            "kids": [
+              "ben"
+            ],
             "title": "Football",
             "loc": "football",
             "start": 1050,
@@ -1150,7 +1184,9 @@
           {
             "id": "piano",
             "day": 0,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Piano",
             "loc": "piano",
             "start": 945,
@@ -1163,7 +1199,9 @@
           {
             "id": "soccer",
             "day": 0,
-            "kid": "cleo",
+            "kids": [
+              "cleo"
+            ],
             "title": "Soccer",
             "loc": "soccer",
             "start": 1020,
@@ -1179,7 +1217,9 @@
           {
             "id": "football",
             "day": 0,
-            "kid": "ben",
+            "kids": [
+              "ben"
+            ],
             "title": "Football",
             "loc": "football",
             "start": 1050,
@@ -1192,7 +1232,9 @@
           {
             "id": "volley",
             "day": 0,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Volleyball",
             "loc": "gym",
             "start": 1095,
@@ -1414,7 +1456,9 @@
           {
             "id": "piano",
             "day": 0,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Piano",
             "loc": "piano",
             "start": 945,
@@ -1427,7 +1471,9 @@
           {
             "id": "soccer",
             "day": 0,
-            "kid": "cleo",
+            "kids": [
+              "cleo"
+            ],
             "title": "Soccer",
             "loc": "soccer",
             "start": 1020,
@@ -1440,7 +1486,9 @@
           {
             "id": "football",
             "day": 0,
-            "kid": "ben",
+            "kids": [
+              "ben"
+            ],
             "title": "Football",
             "loc": "football",
             "start": 1050,
@@ -1453,7 +1501,9 @@
           {
             "id": "volley",
             "day": 0,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Volleyball",
             "loc": "gym",
             "start": 1095,
@@ -1672,7 +1722,9 @@
           {
             "id": "piano",
             "day": 0,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Piano",
             "loc": "piano",
             "start": 945,
@@ -1685,7 +1737,9 @@
           {
             "id": "soccer",
             "day": 0,
-            "kid": "cleo",
+            "kids": [
+              "cleo"
+            ],
             "title": "Soccer",
             "loc": "soccer",
             "start": 1020,
@@ -1698,7 +1752,9 @@
           {
             "id": "football",
             "day": 0,
-            "kid": "ben",
+            "kids": [
+              "ben"
+            ],
             "title": "Football",
             "loc": "football",
             "start": 1050,
@@ -1711,7 +1767,9 @@
           {
             "id": "volley",
             "day": 0,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Volleyball",
             "loc": "gym",
             "start": 960,
@@ -1945,7 +2003,9 @@
           {
             "id": "sun-youth",
             "day": 3,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Youth group",
             "loc": "church",
             "start": 1080,
@@ -1958,7 +2018,6 @@
           {
             "id": "sun-league",
             "day": 3,
-            "kid": "dad",
             "own": "dad",
             "title": "Soccer league",
             "loc": "soccer",
@@ -2084,7 +2143,9 @@
           {
             "id": "piano",
             "day": 0,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Piano",
             "loc": "piano",
             "start": 945,
@@ -2097,7 +2158,9 @@
           {
             "id": "soccer",
             "day": 0,
-            "kid": "cleo",
+            "kids": [
+              "cleo"
+            ],
             "title": "Soccer",
             "loc": "soccer",
             "start": 1020,
@@ -2110,7 +2173,9 @@
           {
             "id": "football",
             "day": 0,
-            "kid": "ben",
+            "kids": [
+              "ben"
+            ],
             "title": "Football",
             "loc": "football",
             "start": 1050,
@@ -2123,7 +2188,9 @@
           {
             "id": "volley",
             "day": 0,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Volleyball",
             "loc": "gym",
             "start": 1095,
@@ -2136,7 +2203,6 @@
           {
             "id": "thu-errand",
             "day": 0,
-            "kid": "mom",
             "own": "mom",
             "title": "Jersey pick-up",
             "loc": "gym",
@@ -2392,7 +2458,9 @@
           {
             "id": "piano",
             "day": 0,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Piano",
             "loc": "piano",
             "start": 945,
@@ -2405,7 +2473,9 @@
           {
             "id": "soccer",
             "day": 0,
-            "kid": "cleo",
+            "kids": [
+              "cleo"
+            ],
             "title": "Soccer",
             "loc": "soccer",
             "start": 1020,
@@ -2418,7 +2488,9 @@
           {
             "id": "football",
             "day": 0,
-            "kid": "ben",
+            "kids": [
+              "ben"
+            ],
             "title": "Football",
             "loc": "football",
             "start": 1050,
@@ -2431,7 +2503,9 @@
           {
             "id": "volley",
             "day": 0,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Volleyball",
             "loc": "gym",
             "start": 1095,
@@ -2444,7 +2518,6 @@
           {
             "id": "thu-jersey",
             "day": 0,
-            "kid": "mom",
             "own": "mom",
             "title": "Jersey pick-up",
             "loc": "gym",
@@ -2695,7 +2768,9 @@
           {
             "id": "wed-hiphop",
             "day": 6,
-            "kid": "cleo",
+            "kids": [
+              "cleo"
+            ],
             "title": "Hip Hop",
             "loc": "dance",
             "start": 1080,
@@ -2711,7 +2786,9 @@
           {
             "id": "wed-tap",
             "day": 6,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Tap",
             "loc": "dance",
             "start": 1155,
@@ -2724,7 +2801,9 @@
           {
             "id": "wed-hiphop2",
             "day": 6,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Hip Hop",
             "loc": "dance",
             "start": 1200,
@@ -2866,7 +2945,9 @@
           {
             "id": "wed-hiphop",
             "day": 6,
-            "kid": "cleo",
+            "kids": [
+              "cleo"
+            ],
             "title": "Hip Hop",
             "loc": "dance",
             "start": 1080,
@@ -2879,7 +2960,9 @@
           {
             "id": "wed-soccer",
             "day": 6,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Soccer",
             "loc": "soccer",
             "start": 1155,
@@ -2999,24 +3082,10 @@
           {
             "id": "sat-party",
             "day": 2,
-            "kid": "ava",
-            "title": "Birthday party",
-            "loc": "party",
-            "start": 765,
-            "end": 885,
-            "drop": "mom",
-            "pick": "mom",
-            "stay": false,
-            "arriveBy": null,
-            "along": [
+            "kids": [
+              "ava",
               "ben"
             ],
-            "leaveBy": null
-          },
-          {
-            "id": "sat-party~2",
-            "day": 2,
-            "kid": "ben",
             "title": "Birthday party",
             "loc": "party",
             "start": 765,
@@ -3030,7 +3099,9 @@
           {
             "id": "sat-game",
             "day": 2,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Football game",
             "loc": "football",
             "start": 840,
@@ -3052,7 +3123,7 @@
       "expected": {
         "mom": {
           "first_leave": "12:31 PM",
-          "drive_min": 62,
+          "drive_min": 44,
           "segments": [
             {
               "type": "drive",
@@ -3072,14 +3143,25 @@
               "end": "2:45 PM",
               "loc": "party",
               "kids": [],
-              "serves": "sat-party~2"
+              "serves": "sat-party"
             },
             {
               "type": "drive",
               "start": "2:45 PM",
-              "end": "2:54 PM",
+              "end": "3:00 PM",
               "from": "party",
-              "to": "home",
+              "to": "football",
+              "kids": [
+                "ava",
+                "ben"
+              ],
+              "serves": "sat-game"
+            },
+            {
+              "type": "stay",
+              "start": "3:00 PM",
+              "end": "4:00 PM",
+              "loc": "football",
               "kids": [
                 "ben"
               ],
@@ -3087,44 +3169,15 @@
             },
             {
               "type": "drive",
-              "start": "2:54 PM",
-              "end": "3:14 PM",
-              "from": "home",
-              "to": "football",
-              "kids": [
-                "ava"
-              ],
-              "serves": "sat-game"
-            },
-            {
-              "type": "stay",
-              "start": "3:14 PM",
-              "end": "4:00 PM",
-              "loc": "football",
-              "kids": [],
-              "serves": "sat-game"
-            },
-            {
-              "type": "drive",
               "start": "4:00 PM",
-              "end": "4:15 PM",
+              "end": "4:20 PM",
               "from": "football",
-              "to": "party",
-              "kids": [
-                "ava"
-              ],
-              "serves": "sat-party"
-            },
-            {
-              "type": "drive",
-              "start": "4:15 PM",
-              "end": "4:24 PM",
-              "from": "party",
               "to": "home",
               "kids": [
+                "ben",
                 "ava"
               ],
-              "serves": "sat-party"
+              "serves": "sat-game"
             }
           ]
         },
@@ -3143,13 +3196,7 @@
             "kind": "late",
             "driver": "mom",
             "event": "sat-game",
-            "min": 91
-          },
-          {
-            "kind": "waiting",
-            "driver": "mom",
-            "event": "sat-party",
-            "min": 90
+            "min": 76
           }
         ],
         "heads_ups": [],
@@ -3164,39 +3211,16 @@
                   "field": "leave_by",
                   "value": 805
                 },
-                "note": "18 min less driving"
+                "note": "No new problems"
               },
               {
-                "label": "Sam does Ava’s drop-off",
-                "change": {
-                  "id": "sat-game",
-                  "field": "drop",
-                  "value": "dad"
-                },
-                "note": "+40 min round trip"
-              }
-            ]
-          },
-          {
-            "for": "waiting|mom|sat-party||",
-            "options": [
-              {
-                "label": "Leave Birthday party at 1:25",
+                "label": "Sam does Ava and Ben’s pick-up",
                 "change": {
                   "id": "sat-party",
-                  "field": "leave_by",
-                  "value": 805
-                },
-                "note": "18 min less driving"
-              },
-              {
-                "label": "Sam does Ava’s drop-off",
-                "change": {
-                  "id": "sat-game",
-                  "field": "drop",
+                  "field": "pick",
                   "value": "dad"
                 },
-                "note": "+40 min round trip"
+                "note": "+18 min round trip"
               }
             ]
           }
@@ -3218,24 +3242,10 @@
           {
             "id": "sat-party",
             "day": 2,
-            "kid": "ava",
-            "title": "Birthday party",
-            "loc": "party",
-            "start": 765,
-            "end": 885,
-            "drop": "mom",
-            "pick": "mom",
-            "stay": false,
-            "arriveBy": null,
-            "along": [
+            "kids": [
+              "ava",
               "ben"
             ],
-            "leaveBy": 805
-          },
-          {
-            "id": "sat-party~2",
-            "day": 2,
-            "kid": "ben",
             "title": "Birthday party",
             "loc": "party",
             "start": 765,
@@ -3249,7 +3259,9 @@
           {
             "id": "sat-game",
             "day": 2,
-            "kid": "ava",
+            "kids": [
+              "ava"
+            ],
             "title": "Football game",
             "loc": "football",
             "start": 840,
@@ -3291,7 +3303,7 @@
               "end": "1:25 PM",
               "loc": "party",
               "kids": [],
-              "serves": "sat-party~2"
+              "serves": "sat-party"
             },
             {
               "type": "wait",
@@ -3299,8 +3311,8 @@
               "end": "1:29 PM",
               "loc": "party",
               "kids": [
-                "ben",
-                "ava"
+                "ava",
+                "ben"
               ],
               "serves": "sat-game"
             },
@@ -3311,8 +3323,8 @@
               "from": "party",
               "to": "football",
               "kids": [
-                "ben",
-                "ava"
+                "ava",
+                "ben"
               ],
               "serves": "sat-game"
             },

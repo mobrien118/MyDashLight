@@ -30,9 +30,9 @@ def test_leg_hour() -> None:
     day = DayInput(
         TUESDAY,
         events=[
-            RideEvent("a", AVA, "School", "school", 480, 900),
-            RideEvent("b", AVA, "Piano", "piano", 1020, 1080),
-            RideEvent("c", AVA, "Party", "late", 1400, 1500),
+            RideEvent("a", (AVA,), "School", "school", 480, 900),
+            RideEvent("b", (AVA,), "Piano", "piano", 1020, 1080),
+            RideEvent("c", (AVA,), "Party", "late", 1400, 1500),
         ],
     )
     assert leg_hour(day, HOME, "school") == 7  # leave around 7:30 for 8:00
