@@ -85,18 +85,14 @@ def test_turned_off_takes_its_red_off() -> None:
 
 
 def test_red_only_when_nobody_is_going() -> None:
-    # One shared event on the family calendar, read into both kids' lanes.
-    def shared(ava: str, ben: str) -> WeekInput:
-        swim = timed("swim", "Swim", at(3, "16:00"), at(3, "17:00"), location=SCHOOL)
-        lanes = {
-            AVA: [ev(FAMILY, {**swim, "description": ava})],
-            BEN: [ev(FAMILY, {**swim, "description": ben})],
-        }
-        return build_week(lanes, ROLES, DIRECTORY, TODAY, 2, TZ)
+    # One shared event on the family calendar, read into the lanes of the kids it's for.
+    def shared(description: str, *kids: str) -> WeekInput:
+        swim = timed("swim", "Swim", at(3, "16:00"), at(3, "17:00"), location=SCHOOL, description=description)
+        return build_week({k: [ev(FAMILY, swim)] for k in kids}, ROLES, DIRECTORY, TODAY, 2, TZ)
 
-    # Ava isn't going, but Ben still is.
-    assert color_writes(shared("Attending: no", "").days, MORNING, TZ) == []
-    nobody = color_writes(shared("Attending: no", "Attending: no").days, MORNING, TZ)
+    # Ava isn't going, so it's only for Ben, who still is.
+    assert color_writes(shared("", BEN).days, MORNING, TZ) == []
+    nobody = color_writes(shared("Attending: no", AVA, BEN).days, MORNING, TZ)
     assert [(x.calendar_id, x.event_id) for x in nobody] == [(FAMILY, "swim")]
 
 

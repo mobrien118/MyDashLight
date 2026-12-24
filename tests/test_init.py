@@ -118,8 +118,8 @@ async def test_get_plan(hass: HomeAssistant, google: FakeGoogle) -> None:
     work, piano = today["events"]
     assert (work["own"], work["busy_only"], work["busy_why"]) == ("mom", True, "anywhere")
     assert (work["drop"], work["pick"]) == ("none", "none")
-    assert work["lines"]["drop"] == {"text": "Can’t drive then", "tone": "muted"}
-    assert piano["kid"] == AVA
+    assert work["lines"]["mom"]["drop"] == {"text": "Can’t drive then", "tone": "muted"}
+    assert piano["kids"] == [AVA]
     assert piano["drop"] == "mom"
     assert today["kids"][AVA]["name"] == "Ava"
     assert today["drivers"]["mom"]["busy"] == [{"start": 480, "end": 900, "title": "Work", "event": "work"}]
@@ -158,9 +158,9 @@ async def test_one_family_calendar(hass: HomeAssistant, google: FakeGoogle) -> N
     (today,) = plan["days"]
     # Who each event is for, by its Google id, for the app.
     assert plan["who"]["dentist"] == {"people": [AVA, BEN], "from_notes": False}
-    # One event, in both kids' lanes.
-    dentist = [(e["id"], e["kid"], e["title"]) for e in today["events"] if e["title"] == "Dentist"]
-    assert dentist == [("dentist", AVA, "Dentist"), ("dentist~2", BEN, "Dentist")]
+    # One event, for both kids.
+    dentist = [(e["id"], e["kids"], e["title"]) for e in today["events"] if e["title"] == "Dentist"]
+    assert dentist == [("dentist", [AVA, BEN], "Dentist")]
     assert [(i["id"], i["title"], i["people"]) for i in today["all_day"]] == [("trash", "Trash & Recycling Day", [])]
     assert [(u["id"], u["reason"]) for u in today["unplaced"]] == [("bid", "nobody")]
 
@@ -175,22 +175,22 @@ async def test_a_parent_named_with_the_kids_takes_them(hass: HomeAssistant, goog
     await load(hass)
 
     (today,) = (await get_plan(hass))["days"]
-    lines = {
-        e["id"]: (e["drop"], e["pick"], e["lines"]["drop"]["text"], e["lines"]["pick"]["text"])
-        for e in today["events"]
-        if e["title"] == "Donuts"
-    }
+    (donuts,) = [e for e in today["events"] if e["title"] == "Donuts"]
     # Sam takes them both, in one car, and stays.
-    assert lines == {
-        "donuts": ("dad", "dad", "Sam stays · leaves 5:39", "Home 7:15 with Sam"),
-        "donuts~2": ("dad", "dad", "Sam stays · leaves 5:39", "Home 7:15 with Sam"),
+    assert (donuts["id"], donuts["kids"], donuts["drop"], donuts["pick"]) == ("donuts", [AVA, BEN], "dad", "dad")
+    assert {k: (v["drop"]["text"], v["pick"]["text"]) for k, v in donuts["lines"].items()} == {
+        AVA: ("Sam stays · leaves 5:39", "Home 7:15 with Sam"),
+        BEN: ("Sam stays · leaves 5:39", "Home 7:15 with Sam"),
     }
-    # It's one event in the calendar, so both kids' copies show it as written: Sam stays, and
-    # neither kid is "taken along" on the other's copy.
-    written = {e["id"]: (e["stay"], e["along"]) for e in today["events"] if e["title"] == "Donuts"}
-    assert written == {"donuts": (True, []), "donuts~2": (True, [])}
+    # As written: Sam stays, and neither kid is "taken along".
+    assert (donuts["stay"], donuts["along"]) == (True, [])
     dad = today["drivers"]["dad"]
-    assert [o["title"] for o in dad["outings"]] == ["Drive Ava and Ben to Donut Shop and stay"]
+    (trip,) = dad["outings"]
+    assert trip["title"] == "Drive Ava and Ben to Donut Shop and stay"
+    # Sam stays with them both, so nobody needs picking up at the end (Marty, 2026-12-23: the
+    # Brewery Lights trip said to pick up two of the kids Marty was staying with).
+    assert trip["lines"] == ["5:54  Donut Shop, stay with Ava and Ben", "7:00  Leave Donut Shop", "7:15  Home"]
+    assert trip["riders"] == {AVA: "Leave home at 5:39 PM with Sam", BEN: "Leave home at 5:39 PM with Sam"}
     assert today["issues"] == []
     # Taking them isn't busy time on top. A call can happen anywhere, so it needs no ride.
     assert [b["title"] for b in dad["busy"]] == ["Call"]
@@ -215,7 +215,7 @@ async def test_the_notes_win_over_the_parent_named(hass: HomeAssistant, google: 
     (today,) = (await get_plan(hass))["days"]
     sides = {(e["id"], e["drop"], e["pick"], e["stay"]) for e in today["events"] if e["title"] == "Donuts"}
     # Sam still drops them off, Robin picks them up, and Sam doesn't stay.
-    assert sides == {("donuts", "dad", "mom", False), ("donuts~2", "dad", "mom", False)}
+    assert sides == {("donuts", "dad", "mom", False)}
     (home,) = [
         g
         for g in today["drivers"]["mom"]["segments"]

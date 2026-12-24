@@ -10,7 +10,7 @@ same thing. The app only lays it out. Pure module, no Home Assistant imports.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 import math
 from typing import Final, Literal
@@ -32,6 +32,7 @@ from .planner import (
     Stop,
     TravelFn,
     Trip,
+    and_list,
     base_at,
     busy_along,
     fmt,
@@ -158,7 +159,9 @@ class DayBoard:
     kid_items: dict[str, list[KidItem]]
     clashes: list[Clash]
     outings: dict[str, list[Outing]]
-    lines: dict[str, CardLines]
+    lines: dict[str, dict[str, CardLines]]
+    """What each event's card says, by event id, then by the column it's in: each of its kids,
+    or the parent for their own event."""
 
 
 def build_day(
@@ -184,9 +187,8 @@ def build_day(
     # A kid taken along while busy elsewhere isn't planned in the car or shown going: the
     # plan's problem for it says so.
     events, _ = busy_along(events)
-    goes = _goes_to(events)
-    rides = _rides(plan, drivers, goes)
-    kid_items = _kid_items(events, rides, kids, goes)
+    rides = _rides(plan, drivers)
+    kid_items = _kid_items(events, rides, kids)
     outings = {d: _outings(plan, d, plan.busy, labels) for d in drivers}
     return DayBoard(
         plan=plan,
@@ -211,7 +213,7 @@ def _trip_outing(
 
     name = labels.driver(d)
     kid_names = [labels.kid(k) for k in g.kids]
-    who = f"{_and(kid_names)} " if kid_names else ""
+    who = f"{and_list(kid_names)} " if kid_names else ""
     start_name, to_name = called(g.from_loc), called(g.to_loc)
     leave_line = f"Leave {start_name} at {fmt12(g.start)} with {name}"
     if g.from_loc == HOME:
@@ -244,21 +246,7 @@ def _trip_outing(
     return o
 
 
-def _goes_to(events: Sequence[RideEvent]) -> Callable[[RideEvent, str], bool]:
-    """Whether a kid is at an event, or at the same calendar event in their own lane: kids
-    named on one event each have their own copy, but they're all going to the same thing."""
-    at: dict[str, set[str]] = {}
-    for e in events:
-        if e.own is None:
-            at.setdefault(same_event(e.id), set()).add(e.kid)
-
-    def goes(e: RideEvent, kid: str) -> bool:
-        return e.attends(kid) or kid in at.get(same_event(e.id), ())
-
-    return goes
-
-
-def _rides(plan: DayPlan, drivers: Sequence[str], goes: Callable[[RideEvent, str], bool]) -> list[Ride]:
+def _rides(plan: DayPlan, drivers: Sequence[str]) -> list[Ride]:
     # Back-to-back legs in the same car are one ride, split where a kid stops riding along
     # for someone else's stop and starts heading to their own (or the other way round).
     rides: list[Ride] = []
@@ -274,7 +262,7 @@ def _rides(plan: DayPlan, drivers: Sequence[str], goes: Callable[[RideEvent, str
                 # A ride belongs to a kid when it serves their own stop.
                 own = prev.own if prev else True
                 if g.serves is not None:
-                    own = goes(g.serves, k)
+                    own = g.serves.attends(k)
                 if prev is not None and prev.own == own:
                     prev.end = g.end
                     prev.legs.append(g)
@@ -283,21 +271,19 @@ def _rides(plan: DayPlan, drivers: Sequence[str], goes: Callable[[RideEvent, str
     return rides
 
 
-def _kid_items(
-    events: Sequence[RideEvent], rides: list[Ride], kids: Sequence[str], goes: Callable[[RideEvent, str], bool]
-) -> dict[str, list[KidItem]]:
+def _kid_items(events: Sequence[RideEvent], rides: list[Ride], kids: Sequence[str]) -> dict[str, list[KidItem]]:
     # Activities plus time in a car. A late arrival is trimmed at the start time:
     # that's lateness, not a clash.
     items: dict[str, list[KidItem]] = {k: [] for k in kids}
     for e in events:
         # A parent's own event is in the column of each kid going along, not a kid's of its own.
-        for k in e.along if e.own is not None else (e.kid,):
+        for k in e.along if e.own is not None else e.kids:
             items.setdefault(k, []).append(KidItem("act", e.start, e.out, event=e))
     for r in rides:
         s, en = r.start, r.end
         for g in r.legs:
             served = g.serves
-            if served is None or not goes(served, r.kid):
+            if served is None or not served.attends(r.kid):
                 continue
             if r.start < served.start < en:
                 en = served.start
@@ -367,9 +353,6 @@ def _outings(plan: DayPlan, d: str, busy: Mapping[str, Sequence[BusyBlock]], lab
         jobs: list[tuple[str, str, list[str]]] = []
         job_event: str | None = None
         riders: dict[str, str] = {}
-        # The last stop line, when it was a kid's: its kind, place, time, event and kids.
-        said: tuple[str, str, str, str | None, list[str]] | None = None
-        left: tuple[str, str, str | None, list[str]] | None = None
         name = labels.driver(d)
         first = o.legs[0]
         if first.type == "drive" and (first.from_loc == HOME or first.trip is not None):
@@ -386,14 +369,13 @@ def _outings(plan: DayPlan, d: str, busy: Mapping[str, Sequence[BusyBlock]], lab
             at = fmt(s.arrive)
             place = labels.short_place(s.loc)
             own = s.event is not None and s.event.own is not None
-            k = labels.kid(s.event.kid) if s.event and not own else ""
+            names = [labels.kid(x) for x in s.event.kids] if s.event and not own else []
             # At an event the driver stays at but leaves partway for another ride: when they go.
             gone = _leaves(p, idx, s) if s.kind == "back" or (s.kind == "drop" and s.event and s.event.stay) else None
             if s.kind == "back":
                 lines.append((f"{at}  Back at {place}", s.event))
                 if gone is not None:
                     lines.append((f"{fmt(gone)}  Leave {place}", s.event))
-                said = None
                 continue
             # Arriving at a kid's event the driver stays at but leaves partway: still staying.
             sk = "stay" if gone is not None and not own else s.kind
@@ -402,72 +384,54 @@ def _outings(plan: DayPlan, d: str, busy: Mapping[str, Sequence[BusyBlock]], lab
                 o.first_drop = s.event
             if s.kind == "pick" and s.event is not None:
                 when = fmt12(max(s.arrive, s.ready or 0))
-                if s.event.kid in riders:
-                    riders[s.event.kid] += f". Pick-up at {when} at {place}"
-                else:
-                    riders[s.event.kid] = f"{name} picks you up at {place} at {when}"
+                for x in s.event.kids:
+                    if x in riders:
+                        riders[x] += f". Pick-up at {when} at {place}"
+                    else:
+                        riders[x] = f"{name} picks you up at {place} at {when}"
             if s.kind == "fetch":
                 for x in s.car:
                     riders.setdefault(x, f"{name} picks you up at {home_at} at {fmt12(s.arrive)}")
-            if s.kind in ("drop", "stay", "pick") and k:
+            if s.kind in ("drop", "stay", "pick") and names:
                 prev = jobs[-1] if jobs and jobs[-1][1] == place else None
-                same = prev is not None and s.event is not None and job_event == same_event(s.event.id)
                 if prev is not None and prev[0] == sk:
-                    prev[2].append(k)
-                elif prev is not None and same and (prev[0], s.kind) == ("drop", "stay"):
-                    # Kids at the same event, and the driver stays: "take Ava and Ben to ... and stay".
-                    jobs[-1] = ("stay", place, [*prev[2], k])
-                elif prev is not None and same and prev[0] == "stay" and s.kind == "pick" and k in prev[2]:
+                    prev[2].extend(n for n in names if n not in prev[2])
+                elif (
+                    prev is not None
+                    and s.event is not None
+                    and job_event == s.event.id
+                    and prev[0] == "stay"
+                    and s.kind == "pick"
+                    and set(names) <= set(prev[2])
+                ):
+                    # Back at the event they stayed at, left partway: they leave with the kids.
                     pass
                 else:
-                    jobs.append((sk, place, [k]))
-                job_event = same_event(s.event.id) if s.event is not None else None
+                    jobs.append((sk, place, list(names)))
+                job_event = s.event.id if s.event is not None else None
             if s.event is not None and s.kind in ("drop", "stay", "pick"):
                 # The other parent riding along hears when they leave too.
                 for x in s.event.pick_parents if s.kind == "pick" else s.event.parents:
                     o.parents.setdefault(x, f"Leave {home_at} at {fmt12(o.start)} with {name}")
             if s.kind in ("drop", "stay", "pick") and not own:
                 when = at if s.kind != "pick" else fmt(max(s.arrive, s.ready or 0))
-                kind, base = sk, same_event(s.event.id) if s.event is not None else None
-                if (
-                    said is not None
-                    and base is not None
-                    and said[1:4] == (place, when, base)
-                    and (said[0], kind) in (("drop", "drop"), ("drop", "stay"), ("pick", "pick"))
-                ):
-                    # Kids at the same event, there at the same time: one line for them all.
-                    lines.pop()
-                    who = [*said[4], k]
-                else:
-                    who = [k]
-                said = (kind, place, when, base, who)
-                text = {"drop": "drop off", "stay": "stay with", "pick": "pick up"}[kind]
-                if not (kind == "pick" and left is not None and left[:3] == (place, when, base) and k in left[3]):
-                    # A kid the driver stayed with, leaving with them from that same event, needs
-                    # no pick-up line after "Leave ...".
-                    lines.append((f"{when}  {place}, {text} {' and '.join(who)}", s.event))
+                text = {"drop": "drop off", "stay": "stay with", "pick": "pick up"}[sk]
+                lines.append((f"{when}  {place}, {text} {and_list(names)}", s.event))
             elif own and s.event is not None and s.kind == "pick":
                 # Leaving a parent's own event they left partway and came back to.
-                said = None
                 lines.append((f"{fmt(max(s.arrive, s.ready or 0))}  Leave {place}", s.event))
             elif own and s.event is not None:
-                said = None
                 jobs.append(("errand" if s.event.takes is not None else "go", place, [s.event.title]))
                 lines.append((f"{fmt(max(s.arrive, s.ready or 0))}  {place}, {s.event.title}", s.event))
             elif s.kind == "fetch":
-                lines.append((f"{at}  {home}, get " + " and ".join(labels.kid(x) for x in s.car), None))
+                # Only who gets in here: a kid picked up on the way is in the car already.
+                getting = [x for x in s.car if x not in p.stops[idx - 1].car] or s.car
+                lines.append((f"{at}  {home}, get " + and_list([labels.kid(x) for x in getting]), None))
             elif s.kind == "end":
                 lines.append((f"{at}  {home}", None))
             if gone is not None:
                 lines.append((f"{fmt(gone)}  Leave {place}", s.event))
-                said = None
-            if s.kind not in ("drop", "stay", "pick") or own:
-                said = None
-            left = None
             if s.kind == "stay" and s.after is not None and s.after < o.end:
-                if said is not None and said[0] == "stay":
-                    left = (place, fmt(s.after), said[3], said[4])
-                said = None
                 lines.append((f"{fmt(s.after)}  Leave {place}", s.event))
         last = o.legs[-1]
         home_line = f"{fmt(o.end)}  {home}"
@@ -564,7 +528,7 @@ def _outing_title(jobs: list[tuple[str, str, list[str]]]) -> str:
         return "Drive"
     if len(jobs) == 1:
         kind, place, names = jobs[0]
-        who = _and(names)
+        who = and_list(names)
         if kind == "drop":
             return f"Drive {who} to {place}"
         if kind == "stay":
@@ -579,17 +543,8 @@ def _outing_title(jobs: list[tuple[str, str, list[str]]]) -> str:
         "go": "{} at {}",
         "errand": "{} at {}",
     }
-    text = ", ".join(verbs[kind].format(_and(names), place) for kind, place, names in jobs)
+    text = ", ".join(verbs[kind].format(and_list(names), place) for kind, place, names in jobs)
     return text[0].upper() + text[1:]
-
-
-def same_event(ride_id: str) -> str:
-    """The calendar event a ride event is a copy of: "dentist~2" is the second kid's "dentist"."""
-    return ride_id.split("~", 1)[0]
-
-
-def _and(names: list[str]) -> str:
-    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
 def _card_lines(
@@ -598,80 +553,86 @@ def _card_lines(
     rides: list[Ride],
     labels: Labels,
     drivers: Sequence[str],
-) -> dict[str, CardLines]:
-    out: dict[str, CardLines] = {}
+) -> dict[str, dict[str, CardLines]]:
+    """What each event's card says about getting there and home, in each column it's in: each
+    kid's own rides there and back, or the parent's own event in theirs."""
+    out: dict[str, dict[str, CardLines]] = {}
     for e in events:
-        there: Ride | None = None
-        back: Ride | None = None
-        # Kids at the same event ride together, on rides that serve the first kid's copy, and
-        # only the last copy holds the driver's wait.
-        twins = [x for x in events if e.own is None and x.own is None and same_event(x.id) == same_event(e.id)]
-        twin_ids = {x.id for x in twins} | {e.id}
-        stays = e.stay or any(x.stay and (x.drop, x.pick) == (e.drop, e.pick) for x in twins)
-        for r in rides:
-            if r.kid != e.kid or not (r.own or len(twin_ids) > 1):
-                continue
-            if not any(g.serves is not None and g.serves.id in twin_ids for g in r.legs):
-                continue
-            if r.start < e.start:
-                there = r
-            else:
-                back = r
-
-        def line(side: str, r: Ride | None, e: RideEvent = e, stays: bool = stays) -> CardLine | None:
-            v = e.drop if side == "drop" else e.pick
-            if v == NOT_NEEDED:
-                return None
-            if v == UNASSIGNED:
-                return CardLine("No ride there yet" if side == "drop" else "No ride home yet", "pending")
-            if v not in drivers:
-                return CardLine(("Goes with " if side == "drop" else "Home with ") + v, "normal")
-            extra = ""
-            for x in plan.hard:
-                if x.event is None or x.event.id != e.id or x.driver != v:
-                    continue
-                if side == "drop" and x.kind == "late" and not only_margin(x):
-                    extra = f", {minutes_text(late_by(x))} min late"
-                if side == "pick" and x.kind == "waiting":
-                    extra = f", waits {minutes_text(x.minutes)} min"
-            tone: Tone = "problem" if extra else "normal"
-            name = labels.driver(v)
-            if r is None:
-                # Picked up and driven straight on to another stop, so no ride of the kid's own:
-                # the time still comes from the driver's route.
-                at = _picked_up_at(e, plan[v].stops) if side == "pick" and v in plan.drivers else None
-                if at is not None:
-                    return CardLine(f"Picked up {fmt(at)} by {name}{extra}", tone)
-                return CardLine(("Drop-off: " if side == "drop" else "Pick-up: ") + name + extra, tone)
-            if side == "drop":
-                first = r.legs[0]
-                from_home = first.type == "drive" and first.from_loc == HOME
-                if stays:
-                    return CardLine(f"{name} stays · leaves {fmt(r.start)}{extra}", tone)
-                lead = f"Leaves {fmt(r.start)} with " if from_home else "With "
-                return CardLine(lead + name + extra, tone)
-            last = r.legs[-1]
-            if last.type == "drive" and last.to_loc == HOME:
-                return CardLine(f"Home {fmt(r.end)} with {name}{extra}", tone)
-            return CardLine(f"Picked up {fmt(r.start)} by {name}{extra}", tone)
-
-        if not e.attending:
-            out[e.id] = CardLines(CardLine("Not attending", "muted"), None)
+        if e.own is not None:
+            if e.own in drivers:
+                out[e.id] = {e.own: _own_lines(e, plan, labels) if e.attending else _not_attending()}
             continue
-        if e.own is not None and e.own in drivers:
-            out[e.id] = _own_lines(e, plan, labels)
-            continue
-        if e.loc == HOME:
-            out[e.id] = CardLines(CardLine("At home", "muted"), None)
-            continue
-        if e.drop == NOT_NEEDED and e.pick == NOT_NEEDED:
-            out[e.id] = CardLines(CardLine("No ride needed", "muted"), None)
-            continue
-        # Staying, the pick-up line only shows once there's a drive home to time.
-        waits = stays and e.drop in drivers and back is None
-        pick = None if waits else line("pick", back)
-        out[e.id] = CardLines(line("drop", there), pick)
+        out[e.id] = {kid: _kid_lines(e, kid, plan, rides, labels, drivers) for kid in e.kids}
     return out
+
+
+def _not_attending() -> CardLines:
+    return CardLines(CardLine("Not attending", "muted"), None)
+
+
+def _kid_lines(
+    e: RideEvent, kid: str, plan: DayPlan, rides: list[Ride], labels: Labels, drivers: Sequence[str]
+) -> CardLines:
+    """A kid's card for an event of theirs: how they get there, and home."""
+    there: Ride | None = None
+    back: Ride | None = None
+    for r in rides:
+        if r.kid != kid or not r.own:
+            continue
+        if not any(g.serves is not None and g.serves.id == e.id for g in r.legs):
+            continue
+        if r.start < e.start:
+            there = r
+        else:
+            back = r
+
+    def line(side: str, r: Ride | None) -> CardLine | None:
+        v = e.drop if side == "drop" else e.pick
+        if v == NOT_NEEDED:
+            return None
+        if v == UNASSIGNED:
+            return CardLine("No ride there yet" if side == "drop" else "No ride home yet", "pending")
+        if v not in drivers:
+            return CardLine(("Goes with " if side == "drop" else "Home with ") + v, "normal")
+        extra = ""
+        for x in plan.hard:
+            if x.event is None or x.event.id != e.id or x.driver != v:
+                continue
+            if side == "drop" and x.kind == "late" and not only_margin(x):
+                extra = f", {minutes_text(late_by(x))} min late"
+            if side == "pick" and x.kind == "waiting":
+                extra = f", waits {minutes_text(x.minutes)} min"
+        tone: Tone = "problem" if extra else "normal"
+        name = labels.driver(v)
+        if r is None:
+            # Picked up and driven straight on to another stop, so no ride of the kid's own:
+            # the time still comes from the driver's route.
+            at = _picked_up_at(e, plan[v].stops) if side == "pick" and v in plan.drivers else None
+            if at is not None:
+                return CardLine(f"Picked up {fmt(at)} by {name}{extra}", tone)
+            return CardLine(("Drop-off: " if side == "drop" else "Pick-up: ") + name + extra, tone)
+        if side == "drop":
+            first = r.legs[0]
+            from_home = first.type == "drive" and first.from_loc == HOME
+            if e.stay:
+                return CardLine(f"{name} stays · leaves {fmt(r.start)}{extra}", tone)
+            lead = f"Leaves {fmt(r.start)} with " if from_home else "With "
+            return CardLine(lead + name + extra, tone)
+        last = r.legs[-1]
+        if last.type == "drive" and last.to_loc == HOME:
+            return CardLine(f"Home {fmt(r.end)} with {name}{extra}", tone)
+        return CardLine(f"Picked up {fmt(r.start)} by {name}{extra}", tone)
+
+    if not e.attending:
+        return _not_attending()
+    if e.loc == HOME:
+        return CardLines(CardLine("At home", "muted"), None)
+    if e.drop == NOT_NEEDED and e.pick == NOT_NEEDED:
+        return CardLines(CardLine("No ride needed", "muted"), None)
+    # Staying, the pick-up line only shows once there's a drive home to time.
+    waits = e.stay and e.drop in drivers and back is None
+    pick = None if waits else line("pick", back)
+    return CardLines(line("drop", there), pick)
 
 
 def _picked_up_at(e: RideEvent, stops: Sequence[Stop]) -> float | None:

@@ -27,17 +27,14 @@ export function outsideCards(
     if (o.all_day || !who.length) continue;
     // What's over drops off, like everything else on today.
     if (day.from != null && o.end <= day.from) continue;
-    const name = feedName(plan, o.feed);
-    for (const kid of who) {
-      const id = `outside|${o.feed}|${o.key}|${kid}`;
-      events.push(cardEvent(o, id, kid, name));
-      (items[kid] ??= []).push({ type: "act", start: o.start, end: o.end, clash: false, event: id });
-    }
+    const id = `outside|${o.feed}|${o.key}`;
+    events.push(cardEvent(o, id, who, feedName(plan, o.feed)));
+    for (const kid of who) (items[kid] ??= []).push({ type: "act", start: o.start, end: o.end, clash: false, event: id });
   }
   return { events, items };
 }
 
-function cardEvent(o: OutsideItem, id: string, kid: string, name: string): PlanEvent {
+function cardEvent(o: OutsideItem, id: string, kids: string[], name: string): PlanEvent {
   const line: CardLine = { text: name, tone: "muted" };
   // The outside calendar's own Arrive early and Times already include show before it's added,
   // the same way they will once it's on the family calendar.
@@ -45,7 +42,7 @@ function cardEvent(o: OutsideItem, id: string, kid: string, name: string): PlanE
   const later = Math.min(o.built_in ?? 0, o.end - o.start);
   return {
     id,
-    kid,
+    kids,
     title: o.title,
     place: o.place,
     place_name: o.place,
@@ -65,7 +62,7 @@ function cardEvent(o: OutsideItem, id: string, kid: string, name: string): PlanE
     recurring: false,
     problems: [],
     notes: o.notes,
-    lines: { drop: line, pick: null },
+    lines: Object.fromEntries(kids.map((k) => [k, { drop: line, pick: null }])),
     attending: true,
     own: null,
     outside: { feed: o.feed, key: o.key, name },

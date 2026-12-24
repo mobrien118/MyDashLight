@@ -7,8 +7,12 @@
 // An event's along lists the kids taken along on its drop-off: they leave home in the same car, so the
 // driver can go on to their own drop-offs without coming home for them (piggybacking). Changed
 // 2026-11-03 from a per-driver, per-day toggle, after Marty explained take-along is per event.
-// A parent's own event (Marty, 2026-11-06) has own set to that driver, and kid, drop and pick are that
-// driver too, with stay: they drive themselves there and stay. The kids in its along go too and leave
+// An event's kids are everyone it's for (Marty, 2026-12-23): one event naming two kids is one event,
+// planned once, with both kids dropped off, stayed with and picked up together. It was a copy per kid
+// before, joined back up in several places, and a copy missed one of them (the Brewery Lights trip
+// said to pick up two kids the parent was staying with).
+// A parent's own event (Marty, 2026-11-06) has own set to that driver and no kids; drop and pick are
+// that driver, with stay: they drive themselves there and stay. The kids in its along go too and leave
 // home in the car. Its parents lists the other driver when they ride along: busy for the whole trip.
 // The example data, place names and travel table below stand in for the Google calendars
 // and the Routes API.
@@ -46,28 +50,37 @@ var BUSY_BY_DAY = [
 ];
 var NOW = 970;
 var INITIAL = [
-  { id: 'piano', day: 0, kid: 'ava', title: 'Piano', loc: 'piano', start: 945, end: 990, drop: 'mom', pick: 'mom', stay: true, arriveBy: null },
-  { id: 'soccer', day: 0, kid: 'cleo', title: 'Soccer', loc: 'soccer', start: 1020, end: 1110, drop: 'dad', pick: 'mom', stay: false, arriveBy: null },
-  { id: 'football', day: 0, kid: 'ben', title: 'Football', loc: 'football', start: 1050, end: 1140, drop: 'dad', pick: 'dad', stay: false, arriveBy: 1035 },
-  { id: 'volley', day: 0, kid: 'ava', title: 'Volleyball', loc: 'gym', start: 1095, end: 1200, drop: 'the Lees', pick: '', stay: false, arriveBy: null },
-  { id: 'fri-soccer', day: 1, kid: 'cleo', title: 'Soccer practice', loc: 'soccer', start: 1020, end: 1080, drop: 'mom', pick: 'mom', stay: false, arriveBy: null },
-  { id: 'fri-party', day: 1, kid: 'ben', title: 'Birthday party', loc: 'party', start: 1080, end: 1230, drop: 'dad', pick: 'dad', stay: false, arriveBy: null },
-  { id: 'fri-sit', day: 1, kid: 'ava', title: 'Babysitting', loc: 'nextdoor', start: 1110, end: 1290, drop: 'none', pick: 'none', stay: false, arriveBy: null },
-  { id: 'sat-tourney', day: 2, kid: 'ava', title: 'Volleyball tournament', loc: 'gym', start: 480, end: 900, drop: 'the Parkers', pick: 'dad', stay: false, arriveBy: 465 },
-  { id: 'sat-soccer', day: 2, kid: 'cleo', title: 'Soccer game', loc: 'soccer', start: 540, end: 615, drop: 'dad', pick: 'dad', stay: true, arriveBy: 525 },
-  { id: 'sat-football', day: 2, kid: 'ben', title: 'Football game', loc: 'football', start: 660, end: 780, drop: 'mom', pick: 'mom', stay: true, arriveBy: 640 },
-  { id: 'sun-youth', day: 3, kid: 'ava', title: 'Youth group', loc: 'church', start: 1080, end: 1170, drop: 'mom', pick: '', stay: false, arriveBy: null },
-  { id: 'mon-piano', day: 4, kid: 'ava', title: 'Piano', loc: 'piano', start: 945, end: 990, drop: 'mom', pick: 'mom', stay: true, arriveBy: null },
-  { id: 'mon-football', day: 4, kid: 'ben', title: 'Football', loc: 'football', start: 1050, end: 1140, drop: 'dad', pick: 'dad', stay: false, arriveBy: null },
-  { id: 'tue-soccer', day: 5, kid: 'cleo', title: 'Soccer', loc: 'soccer', start: 1020, end: 1110, drop: 'mom', pick: 'dad', stay: false, arriveBy: null },
-  { id: 'tue-volley', day: 5, kid: 'ava', title: 'Volleyball', loc: 'gym', start: 1095, end: 1200, drop: 'Jordan', pick: 'mom', stay: false, arriveBy: null },
-  { id: 'wed-dance', day: 6, kid: 'cleo', title: 'Dance', loc: 'dance', start: 960, end: 1020, drop: 'mom', pick: 'mom', stay: false, arriveBy: null },
-  { id: 'wed-football', day: 6, kid: 'ben', title: 'Football', loc: 'football', start: 1050, end: 1140, drop: 'dad', pick: 'dad', stay: false, arriveBy: null }
+  { id: 'piano', day: 0, kids: ['ava'], title: 'Piano', loc: 'piano', start: 945, end: 990, drop: 'mom', pick: 'mom', stay: true, arriveBy: null },
+  { id: 'soccer', day: 0, kids: ['cleo'], title: 'Soccer', loc: 'soccer', start: 1020, end: 1110, drop: 'dad', pick: 'mom', stay: false, arriveBy: null },
+  { id: 'football', day: 0, kids: ['ben'], title: 'Football', loc: 'football', start: 1050, end: 1140, drop: 'dad', pick: 'dad', stay: false, arriveBy: 1035 },
+  { id: 'volley', day: 0, kids: ['ava'], title: 'Volleyball', loc: 'gym', start: 1095, end: 1200, drop: 'the Lees', pick: '', stay: false, arriveBy: null },
+  { id: 'fri-soccer', day: 1, kids: ['cleo'], title: 'Soccer practice', loc: 'soccer', start: 1020, end: 1080, drop: 'mom', pick: 'mom', stay: false, arriveBy: null },
+  { id: 'fri-party', day: 1, kids: ['ben'], title: 'Birthday party', loc: 'party', start: 1080, end: 1230, drop: 'dad', pick: 'dad', stay: false, arriveBy: null },
+  { id: 'fri-sit', day: 1, kids: ['ava'], title: 'Babysitting', loc: 'nextdoor', start: 1110, end: 1290, drop: 'none', pick: 'none', stay: false, arriveBy: null },
+  { id: 'sat-tourney', day: 2, kids: ['ava'], title: 'Volleyball tournament', loc: 'gym', start: 480, end: 900, drop: 'the Parkers', pick: 'dad', stay: false, arriveBy: 465 },
+  { id: 'sat-soccer', day: 2, kids: ['cleo'], title: 'Soccer game', loc: 'soccer', start: 540, end: 615, drop: 'dad', pick: 'dad', stay: true, arriveBy: 525 },
+  { id: 'sat-football', day: 2, kids: ['ben'], title: 'Football game', loc: 'football', start: 660, end: 780, drop: 'mom', pick: 'mom', stay: true, arriveBy: 640 },
+  { id: 'sun-youth', day: 3, kids: ['ava'], title: 'Youth group', loc: 'church', start: 1080, end: 1170, drop: 'mom', pick: '', stay: false, arriveBy: null },
+  { id: 'mon-piano', day: 4, kids: ['ava'], title: 'Piano', loc: 'piano', start: 945, end: 990, drop: 'mom', pick: 'mom', stay: true, arriveBy: null },
+  { id: 'mon-football', day: 4, kids: ['ben'], title: 'Football', loc: 'football', start: 1050, end: 1140, drop: 'dad', pick: 'dad', stay: false, arriveBy: null },
+  { id: 'tue-soccer', day: 5, kids: ['cleo'], title: 'Soccer', loc: 'soccer', start: 1020, end: 1110, drop: 'mom', pick: 'dad', stay: false, arriveBy: null },
+  { id: 'tue-volley', day: 5, kids: ['ava'], title: 'Volleyball', loc: 'gym', start: 1095, end: 1200, drop: 'Jordan', pick: 'mom', stay: false, arriveBy: null },
+  { id: 'wed-dance', day: 6, kids: ['cleo'], title: 'Dance', loc: 'dance', start: 960, end: 1020, drop: 'mom', pick: 'mom', stay: false, arriveBy: null },
+  { id: 'wed-football', day: 6, kids: ['ben'], title: 'Football', loc: 'football', start: 1050, end: 1140, drop: 'dad', pick: 'dad', stay: false, arriveBy: null }
 ];
 var isDriver = function (v) { return v === 'mom' || v === 'dad'; };
 // Whether a kid is at an event: their own activity, or a parent's own event they go along to.
-var attends = function (e, k) { return e.kid === k || (!!e.own && (e.along || []).indexOf(k) >= 0); };
-var nameOf = function (e) { return e.own ? PEOPLE[e.own] : K[e.kid].name; };
+var attends = function (e, k) { return kidsOf(e).indexOf(k) >= 0 || (!!e.own && (e.along || []).indexOf(k) >= 0); };
+// The kids an event is for: none for a parent's own event.
+var kidsOf = function (e) { return e.own ? [] : e.kids; };
+// Whose event it is: its kids, or the parent for their own.
+var whoOf = function (e) { return e.own ? [e.own] : e.kids; };
+// Whether two events are for someone in common.
+var shares = function (a, b) { var w = whoOf(b); return whoOf(a).some(function (x) { return w.indexOf(x) >= 0; }); };
+// "Ava", "Ava and Ben", "Ava, Ben and Cleo".
+var andList = function (names) { return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]; };
+var kidNames = function (ks) { return andList(ks.map(function (k) { return K[k].name; })); };
+var nameOf = function (e) { return e.own ? PEOPLE[e.own] : kidNames(e.kids); };
 // A margin for traffic that grows smoothly with the drive from home, for drop-offs and pick-ups alike:
 // 3 + 14 ln(1 + drive / 50), rounded down. So 3 for no drive, 5 for 10 minutes, 10 for 35, 14 for an
 // hour, 20 for two, and it keeps growing past that for gas stops (Marty, 2026-11-12).
@@ -128,10 +141,12 @@ function planDriver(d, events, busy) {
   tasks.slice().forEach(function (k) {
     if (k.type !== 'stay') return;
     var e = k.e, end = outAt(e);
-    var there = [e.kid]; // the kids it's for, on any copy of it; kids along go with the parent
-    tasks.forEach(function (x) { if (x.e.loc === e.loc && x.e.start < end && e.start < outAt(x.e)) there.push(x.e.kid); });
+    // Who's there: the kids it's for, and anyone at the same place then. Kids along go with the parent.
+    var there = whoOf(e).slice();
+    tasks.forEach(function (x) { if (x.e.loc === e.loc && x.e.start < end && e.start < outAt(x.e)) there = there.concat(whoOf(x.e)); });
     var when = function (o) { return o.type === 'pick' ? outAt(o.e) : (o.e.arriveBy != null ? o.e.arriveBy : o.e.start); };
-    if (tasks.some(function (o) { return o !== k && e.start < when(o) && when(o) < end && there.indexOf(o.e.kid) < 0; })) {
+    var away = function (o) { return whoOf(o.e).some(function (x) { return there.indexOf(x) < 0; }); };
+    if (tasks.some(function (o) { return o !== k && e.start < when(o) && when(o) < end && away(o); })) {
       tasks.splice(tasks.indexOf(k), 1, { type: 'drop', e: e, t: k.t, away: true }, { type: 'pick', e: e, t: end, away: true });
     }
   });
@@ -140,7 +155,7 @@ function planDriver(d, events, busy) {
   // of fetching them from home afterwards.
   for (var q = 0; q + 1 < tasks.length; q++) {
     var ta = tasks[q], tb = tasks[q + 1];
-    if (ta.type === 'pick' && tb.type !== 'pick' && ta.e.loc === tb.e.loc && ta.e.kid !== tb.e.kid && tb.t - ta.t <= 15) {
+    if (ta.type === 'pick' && tb.type !== 'pick' && ta.e.loc === tb.e.loc && !shares(ta.e, tb.e) && tb.t - ta.t <= 15) {
       tasks[q] = tb; tasks[q + 1] = ta; q++;
     }
   }
@@ -149,7 +164,7 @@ function planDriver(d, events, busy) {
   var cost = function (p) { return p.issues.length * 1000 + p.issues.reduce(function (a, x) { return a + (x.min || 0); }, 0) * 10 + p.drive; };
   for (var r = 0; r + 1 < tasks.length; r++) {
     var pa = tasks[r], pb = tasks[r + 1];
-    if (pa.type === 'pick' && pb.type !== 'pick' && !pb.e.own && pa.e.loc !== pb.e.loc && pa.e.kid !== pb.e.kid && pb.t - pa.t <= 15) {
+    if (pa.type === 'pick' && pb.type !== 'pick' && !pb.e.own && pa.e.loc !== pb.e.loc && !shares(pa.e, pb.e) && pb.t - pa.t <= 15) {
       var sw = tasks.slice(0, r).concat([pb, pa], tasks.slice(r + 2));
       if (cost(route(d, sw, busy)) < cost(route(d, tasks, busy)) - 1e-9) { tasks[r] = pb; tasks[r + 1] = pa; r++; }
     }
@@ -183,13 +198,14 @@ function route(d, tasks, busy) {
   // Where each kid dropped off on this route was left, and when their activity there ends.
   var left = {};
   tasks.forEach(function (k, i) {
-    var kid = k.e.kid;
+    var kids = kidsOf(k.e);
+    var isKid = function (a) { return kids.indexOf(a) >= 0; };
     var nt = tasks[i + 1];
     if (k.e.takes != null && nt && nt.type !== 'pick' && nt.e.takes == null) {
       // An errand on the way to a drop-off: the kids for it leave home before the errand, instead
       // of the car coming home for them after.
       var rd = nt.e.own ? (nt.e.along || []).slice()
-        : [nt.e.kid].concat((nt.e.along || []).filter(function (a, x, arr) { return a !== nt.e.kid && arr.indexOf(a) === x; }));
+        : nt.e.kids.concat((nt.e.along || []).filter(function (a, x, arr) { return nt.e.kids.indexOf(a) < 0 && arr.indexOf(a) === x; }));
       if (rd.some(function (r) { return car.indexOf(r) < 0; })) {
         if (cur().loc !== 'home') stops.push({ loc: 'home', kind: 'fetch', car: [] });
         car = rd;
@@ -218,29 +234,35 @@ function route(d, tasks, busy) {
       // A rider dropped off earlier on this route isn't at home, so nobody goes home for them.
       // Dropped off here and done by now, they get in; otherwise they stay where they are.
       var hereD = (k.e.along || []).filter(function (a, i, arr) { return left[a] && arr.indexOf(a) === i; });
-      var missing = (k.e.along || []).filter(function (a, i, arr) { return a !== kid && car.indexOf(a) < 0 && hereD.indexOf(a) < 0 && arr.indexOf(a) === i; });
-      if (car.indexOf(kid) >= 0 && missing.length) {
+      var missing = (k.e.along || []).filter(function (a, i, arr) { return !isKid(a) && car.indexOf(a) < 0 && hereD.indexOf(a) < 0 && arr.indexOf(a) === i; });
+      // The event's kids who aren't in the car are at home: the car goes home for them.
+      var absent = kids.filter(function (x) { return car.indexOf(x) < 0; });
+      if (!absent.length && missing.length) {
         // Kids taken along who aren't in the car yet come from home.
         if (cur().loc !== 'home') stops.push({ loc: 'home', kind: 'fetch', car: [] });
         car = car.concat(missing);
         cur().car = car.slice();
-      }
-      if (car.indexOf(kid) < 0) {
+      } else if (absent.length === kids.length) {
         if (cur().loc !== 'home') stops.push({ loc: 'home', kind: 'fetch', car: [] });
-        car = [kid];
+        car = kids.slice();
         // The kids taken along on this drop-off leave home in the same car.
         (k.e.along || []).forEach(function (a) { if (car.indexOf(a) < 0 && hereD.indexOf(a) < 0) car.push(a); });
         cur().car = car.slice();
+      } else if (absent.length) {
+        // Some of them are in the car already: the rest, and the kids taken along, join at home.
+        if (cur().loc !== 'home') stops.push({ loc: 'home', kind: 'fetch', car: [] });
+        car = car.concat(absent, missing);
+        cur().car = car.slice();
       }
       hereD.forEach(function (a) { if (car.indexOf(a) < 0 && left[a].loc === k.e.loc && left[a].until <= k.t) { car.push(a); delete left[a]; } });
-      car = car.filter(function (x) { return x !== kid; });
+      car = car.filter(function (x) { return !isKid(x); });
       var s = { loc: k.e.loc, kind: k.type, deadline: k.t, e: k.e };
-      if (k.type === 'drop') left[kid] = { loc: k.e.loc, until: outAt(k.e) };
-      if (k.type === 'stay') { s.after = outAt(k.e); if (car.indexOf(kid) < 0) car.push(kid); }
+      if (k.type === 'drop') kids.forEach(function (x) { left[x] = { loc: k.e.loc, until: outAt(k.e) }; });
+      if (k.type === 'stay') { s.after = outAt(k.e); kids.forEach(function (x) { if (car.indexOf(x) < 0) car.push(x); }); }
       s.car = car.slice();
       stops.push(s);
     } else {
-      var rs2 = (k.e.pickAlong || []).filter(function (a, x, arr) { return a !== kid && car.indexOf(a) < 0 && arr.indexOf(a) === x; });
+      var rs2 = (k.e.pickAlong || []).filter(function (a, x, arr) { return !isKid(a) && car.indexOf(a) < 0 && arr.indexOf(a) === x; });
       // A rider dropped off earlier on this route isn't at home, so nobody goes home for them.
       // Dropped off here and done by the pick-up, they get in; otherwise they stay where they are.
       var here = rs2.filter(function (a) { return left[a]; });
@@ -252,8 +274,7 @@ function route(d, tasks, busy) {
         cur().car = car.slice();
       }
       here.forEach(function (a) { if (left[a].loc === k.e.loc && left[a].until <= outAt(k.e)) { car.push(a); delete left[a]; } });
-      if (car.indexOf(kid) < 0) car.push(kid);
-      delete left[kid];
+      kids.forEach(function (x) { if (car.indexOf(x) < 0) car.push(x); delete left[x]; });
       stops.push({ loc: k.e.loc, kind: 'pick', ready: outAt(k.e), aim: outAt(k.e) - arriveEarly(k.e.loc), e: k.e, car: car.slice() });
     }
   });
@@ -337,7 +358,7 @@ function route(d, tasks, busy) {
     if (s2.kind === 'stay' && ready > arr) tag({ type: 'stay', loc: s2.loc, start: arr, end: ready, e: s2.e, kids: s2.car.filter(function (k) { return !attends(s2.e, k) && droppedHome.indexOf(k) < 0; }) }, s2);
     if (s2.kind === 'fetch') droppedHome = [];
     // Picked up again after an earlier ride ended at home: back in the car.
-    else if ((s2.kind === 'pick' || s2.kind === 'stay') && s2.e && !s2.e.own) droppedHome = droppedHome.filter(function (k) { return k !== s2.e.kid; });
+    else if ((s2.kind === 'pick' || s2.kind === 'stay') && s2.e && !s2.e.own) droppedHome = droppedHome.filter(function (k) { return s2.e.kids.indexOf(k) < 0; });
     carNow = s2.car.filter(function (k) { return droppedHome.indexOf(k) < 0; });
     from = s2.loc;
     var idle = dep - ready;
@@ -408,7 +429,7 @@ function neededLater(stops, start) {
     var st = stops[q];
     if (st.kind === 'fetch' || st.kind === 'end') break;
     if (st.e && (st.kind === 'drop' || st.kind === 'stay')) {
-      if (!st.e.own) out.push(st.e.kid);
+      if (!st.e.own) st.e.kids.forEach(function (k) { out.push(k); });
       (st.e.along || []).forEach(function (a) { out.push(a); });
     }
     if (st.e && st.kind === 'pick') (st.e.pickAlong || []).forEach(function (a) { out.push(a); });
@@ -421,12 +442,11 @@ function neededLater(stops, start) {
 function withRidesAlong(events, busy) {
   var out = {};
   Object.keys(busy).forEach(function (d) { out[d] = busy[d].slice(); });
-  // One busy block per parent per calendar event: kids named on one event each have a copy of it,
-  // all in the same car, so the trips overlap (Marty, 2026-11-18). Trips apart stay apart.
+  // One busy block per parent per event, where its trips overlap. Trips apart stay apart.
   var along = {}, order = [];
   var add = function (p, driver, leave, home, title, id) {
     if (!isDriver(p) || p === driver) return;
-    var key = p + '|' + String(id).split('~')[0];
+    var key = p + '|' + id;
     if (!along[key]) { along[key] = { p: p, blocks: [] }; order.push(key); }
     var group = along[key].blocks;
     var nb = { start: Math.floor(leave), end: Math.ceil(home), title: title };
@@ -464,12 +484,11 @@ function withRidesAlong(events, busy) {
 // starts and at a pick-up as it's out. Kids at the same event, or the same place, are already there.
 function busyAlong(events) {
   var issues = [];
-  var base = function (id) { return String(id).split('~')[0]; };
   function busyAt(e, k, lo, hi) {
     for (var i = 0; i < events.length; i++) {
       var a = events[i];
-      if (a === e || a.own || a.kid !== k || a.attending === false) continue;
-      if (base(a.id) === base(e.id) || a.loc === e.loc) continue;
+      if (a === e || a.own || a.kids.indexOf(k) < 0 || a.attending === false) continue;
+      if (a.loc === e.loc) continue;
       if (a.start < hi && lo < outAt(a)) return a;
     }
     return null;
@@ -480,7 +499,7 @@ function busyAlong(events) {
     [['drop', along, e.start, e.own ? outAt(e) : e.start], ['pick', pickAlong, outAt(e), outAt(e)]].forEach(function (sd) {
       var kids = sd[1];
       kids.filter(function (k, i) { return kids.indexOf(k) === i; }).forEach(function (k) {
-        var a = k !== e.kid ? busyAt(e, k, sd[2], sd[3]) : null;
+        var a = kidsOf(e).indexOf(k) < 0 ? busyAt(e, k, sd[2], sd[3]) : null;
         if (!a) return;
         issues.push({ kind: 'alongBusy', e: e, end: sd[0], kid: k, other: a });
         for (var j = kids.length - 1; j >= 0; j--) if (kids[j] === k) kids.splice(j, 1);
@@ -508,7 +527,7 @@ function planAll(events, busy) {
 }
 
 function issueKey(x) {
-  var parts = [x.kind, x.d || '', x.e ? x.e.id : '', x.end || '', x.b ? x.b.title : ''];
+  var parts = [x.kind, x.d || '', x.e ? x.e.id : '', x.end || '', x.b ? x.b.title + '@' + x.b.start : ''];
   if (x.kid != null) parts.push(x.kid);
   return parts.join('|');
 }
@@ -530,7 +549,10 @@ function issueText(x) {
   if (x.kind === 'late') return { title: kid + ' will be late to ' + e.title, body: who + ' gets there at ' + fmt(x.s.arr) + ', ' + wholeMin(lateBy(x)) + ' min after ' + (e.takes != null ? 'the ' + fmt(x.s.deadline) + ' latest stop time' : e.arriveBy != null ? 'the ' + fmt(e.arriveBy) + ' arrive-by time' : 'it starts at ' + fmt(e.start)) + '.' };
   if (x.kind === 'waiting') return { title: kid + ' will be waiting', body: who + ' reaches ' + e.title + ' at ' + fmt(x.s.arr) + ', ' + wholeMin(x.min) + ' min after ' + (outAt(e) !== e.end ? 'the ' + fmt(outAt(e)) + ' leave time' : 'it ends') + '.' };
   if (x.kind === 'unassigned') return { title: 'No ' + (x.end === 'drop' ? 'drop-off' : 'pick-up') + ' for ' + kid, body: e.title + (x.end === 'drop' ? ' starts at ' + fmt(e.start) : (outAt(e) !== e.end ? ' has to leave at ' + fmt(outAt(e)) : ' ends at ' + fmt(e.end))) + (PLACES[e.loc] === e.title ? '' : ', ' + PLACES[e.loc]) + '.' };
-  if (x.kind === 'early') return { title: kid + ' waits ' + wholeMin(x.min) + ' min', body: who + ' gets ' + kid + ' to ' + e.title + ' at ' + fmt(x.s.arr) + ', well before the ' + fmt(e.start) + ' start.', note: kid + ' waits ' + wholeMin(x.min) + ' min at ' + e.title };
+  if (x.kind === 'early') {
+    var waits = whoOf(e).length > 1 ? ' wait ' : ' waits ';
+    return { title: kid + waits + wholeMin(x.min) + ' min', body: who + ' gets ' + kid + ' to ' + e.title + ' at ' + fmt(x.s.arr) + ', well before the ' + fmt(e.start) + ' start.', note: kid + waits + wholeMin(x.min) + ' min at ' + e.title };
+  }
   if (x.kind === 'tight') return { title: 'No time to spare', body: who + ' has to leave ' + e.title + ' right at ' + fmt(x.at) + ' to make the next stop.', note: who + ' leaves ' + e.title + ' right at ' + fmt(x.at) };
   if (x.kind === 'alongBusy') {
     var nm = K[x.kid].name, a = x.other, whose = e.own ? e.title : kid + '’s ' + e.title;
@@ -543,9 +565,8 @@ function issueText(x) {
 
 function applyChange(events, c) {
   var ev = events.map(function (e) {
-    // Leave by is saved on the calendar event, so every kid's copy of it (id~2, ...) gets it.
-    if (c.field === 'leave_by') return String(e.id).split('~')[0] === String(c.id).split('~')[0] ? Object.assign({}, e, { leaveBy: c.value }) : e;
     if (!c.id || e.id !== c.id) return e;
+    if (c.field === 'leave_by') return Object.assign({}, e, { leaveBy: c.value });
     var n = Object.assign({}, e);
     if (c.field) n[c.field] = c.value;
     if (c.arriveBy !== undefined) n.arriveBy = c.arriveBy;
@@ -568,7 +589,7 @@ function suggestionsFor(issue, events, base, busy) {
     events.forEach(function (e) {
       if (e.own) return; // A parent's own event is always theirs to drive.
       ['drop', 'pick'].forEach(function (f) {
-        if (e[f] === d) cands.push({ label: PEOPLE[o] + ' does ' + K[e.kid].name + '’s ' + (f === 'drop' ? 'drop-off' : 'pick-up'), change: { id: e.id, field: f, value: o }, who: o });
+        if (e[f] === d) cands.push({ label: PEOPLE[o] + ' does ' + nameOf(e) + '’s ' + (f === 'drop' ? 'drop-off' : 'pick-up'), change: { id: e.id, field: f, value: o }, who: o });
       });
     });
     // Take a kid along on an earlier drop-off by the same driver, at most 45 minutes before theirs.
@@ -576,10 +597,11 @@ function suggestionsFor(issue, events, base, busy) {
       if (e.drop !== d || e.own) return;
       events.forEach(function (f) {
         var gap = arriveAt(e) - arriveAt(f);
-        if (f === e || f.drop !== d || f.kid === e.kid || gap < 0 || gap > 45) return;
+        if (f === e || f.drop !== d || shares(f, e) || gap < 0 || gap > 45) return;
         if (f.own) return;
-        if ((f.along || []).indexOf(e.kid) >= 0) return;
-        cands.push({ label: null, change: { id: f.id, field: 'along', value: (f.along || []).concat([e.kid]) }, who: d, kid: e.kid });
+        var add = e.kids.filter(function (k) { return (f.along || []).indexOf(k) < 0; });
+        if (!add.length) return;
+        cands.push({ label: null, change: { id: f.id, field: 'along', value: (f.along || []).concat(add) }, who: d, kids: add });
       });
     });
     // Leave an event early for the same kid's next one that starts before it ends, in time to
@@ -587,7 +609,7 @@ function suggestionsFor(issue, events, base, busy) {
     events.forEach(function (f) {
       if (f.own || f.pick !== d && f.drop !== d) return;
       events.forEach(function (g) {
-        if (g === f || g.own || g.kid !== f.kid || g.drop !== d || !(f.start < g.start && g.start < outAt(f))) return;
+        if (g === f || g.own || !shares(g, f) || g.drop !== d || !(f.start < g.start && g.start < outAt(f))) return;
         var t = Math.floor((arriveAt(g) - travel(f.loc, g.loc) - 3) / 5) * 5;
         if (t <= f.start || t >= outAt(f)) return;
         cands.push({ label: 'Leave ' + f.title + ' at ' + fmt(t), change: { id: f.id, field: 'leave_by', value: t }, who: d });
@@ -603,9 +625,9 @@ function suggestionsFor(issue, events, base, busy) {
     var keys = p.hard.map(issueKey);
     if (keys.indexOf(key) >= 0 || p.hard.length >= base.hard.length) return;
     if (c.label === null) {
-      var rides = p[c.who].segs.some(function (g) { return g.type === 'drive' && g.kids.length > 1 && g.kids.indexOf(c.kid) > 0; });
+      var rides = p[c.who].segs.some(function (g) { return g.type === 'drive' && g.kids.length > 1 && c.kids.some(function (k) { return g.kids.indexOf(k) > 0; }); });
       if (!rides) return;
-      c.label = 'Take ' + K[c.kid].name + ' along';
+      c.label = 'Take ' + kidNames(c.kids) + ' along';
     }
     var extra = p.soft.filter(function (x) { return baseSoft.indexOf(issueKey(x)) < 0; });
     var delta = p[c.who].drive - base[c.who].drive;
@@ -692,7 +714,7 @@ function buildDay(i, evs) {
   var kidItems = {};
   KIDS.forEach(function (k) { kidItems[k] = []; });
   // A parent's own event is in the column of each kid going along.
-  evs.forEach(function (e) { (e.own ? (e.along || []) : [e.kid]).forEach(function (k) { kidItems[k].push({ type: 'act', e: e, s: e.start, en: outAt(e) }); }); });
+  evs.forEach(function (e) { (e.own ? (e.along || []) : e.kids).forEach(function (k) { kidItems[k].push({ type: 'act', e: e, s: e.start, en: outAt(e) }); }); });
   rideList.forEach(function (r) {
     var s = r.s, en = r.en;
     r.legs.forEach(function (g) {
@@ -735,7 +757,7 @@ function buildDay(i, evs) {
       o.legs.forEach(function (g) { (g.kids || []).forEach(function (x) { if (kids.indexOf(x) < 0) kids.push(x); }); });
       p.stops.forEach(function (s, idx) {
         if (idx === 0 || s.arr == null || s.arr < o.s || s.arr > o.en) return;
-        var at = fmt(s.arr), place = SHORT[s.loc], k = s.e && !s.e.own ? K[s.e.kid].name : '';
+        var at = fmt(s.arr), place = SHORT[s.loc], k = s.e && !s.e.own ? kidNames(s.e.kids) : '';
         // At an event the driver stays at but leaves partway for another ride: when they go.
         var gone = null, nxs = p.stops[idx + 1];
         if ((s.kind === 'back' || (s.kind === 'drop' && s.e.stay)) && nxs && nxs.loc !== s.loc) {
@@ -750,7 +772,11 @@ function buildDay(i, evs) {
         else if (s.kind === 'drop') lines.push(at + '  ' + place + ', drop off ' + k);
         else if (s.kind === 'stay') lines.push(at + '  ' + place + ', stay with ' + k);
         else if (s.kind === 'pick') lines.push(fmt(Math.max(s.arr, s.ready)) + '  ' + place + ', pick up ' + k);
-        else if (s.kind === 'fetch') lines.push(at + '  Home, get ' + s.car.map(function (x) { return K[x].name; }).join(' and '));
+        else if (s.kind === 'fetch') {
+          // Only who gets in here: a kid picked up on the way is in the car already.
+          var getting = s.car.filter(function (x) { return p.stops[idx - 1].car.indexOf(x) < 0; });
+          lines.push(at + '  Home, get ' + andList((getting.length ? getting : s.car).map(function (x) { return K[x].name; })));
+        }
         else if (s.kind === 'end') lines.push(at + '  Home');
         if (s.kind === 'stay' && s.after != null && s.after < o.en) lines.push(fmt(s.after) + '  Leave ' + place);
         if (gone != null) lines.push(fmt(gone) + '  Leave ' + place);
@@ -775,12 +801,18 @@ function buildDay(i, evs) {
     drv[d] = tl;
   });
 
-  // What each activity's card says about getting there and home.
+  // What each activity's card says about getting there and home, in each column it's in: each kid's
+  // own rides there and back, or the parent's own event in theirs.
   var lines = {};
   evs.forEach(function (e) {
+    lines[e.id] = {};
+    if (e.own && isDriver(e.own)) { lines[e.id][e.own] = ownLines(e, plan); return; }
+    e.kids.forEach(function (kid) { lines[e.id][kid] = cardLines(e, kid); });
+  });
+  function cardLines(e, kid) {
     var there = null, back = null;
     rideList.forEach(function (r) {
-      if (r.kid !== e.kid || !r.own) return;
+      if (r.kid !== kid || !r.own) return;
       if (!r.legs.some(function (g) { return g.anchor && g.anchor.e && g.anchor.e.id === e.id; })) return;
       if (r.s < e.start) there = r; else back = r;
     });
@@ -811,10 +843,9 @@ function buildDay(i, evs) {
       var last = r.legs[r.legs.length - 1];
       return { text: (last.type === 'drive' && last.to === 'home' ? 'Home ' + fmt(r.en) + ' with ' : 'Picked up ' + fmt(r.s) + ' by ') + PEOPLE[v] + extra, ink: ink };
     };
-    if (e.own && isDriver(e.own)) { lines[e.id] = ownLines(e, plan); return; }
-    if (e.drop === 'none' && e.pick === 'none') { lines[e.id] = { drop: { text: 'No ride needed', ink: '#6B717A' }, pick: null }; return; }
-    lines[e.id] = { drop: line('drop', there), pick: e.stay && isDriver(e.drop) ? (back ? line('pick', back) : null) : line('pick', back) };
-  });
+    if (e.drop === 'none' && e.pick === 'none') return { drop: { text: 'No ride needed', ink: '#6B717A' }, pick: null };
+    return { drop: line('drop', there), pick: e.stay && isDriver(e.drop) ? (back ? line('pick', back) : null) : line('pick', back) };
+  }
 
   var lo = Infinity, hi = -Infinity;
   evs.forEach(function (e) { lo = Math.min(lo, e.start - 20); hi = Math.max(hi, e.end + 20); });

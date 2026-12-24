@@ -82,27 +82,27 @@ function scenarios() {
   t3.forEach(function (e) { if (e.id === 'volley') { e.start = 960; e.end = 1050; } });
   out.push(scenario('Thursday with volleyball moved on top of piano (double-booked)', 0, t3));
   var t4 = day(3);
-  t4.push({ id: 'sun-league', day: 3, kid: 'dad', own: 'dad', title: 'Soccer league', loc: 'soccer', start: 840, end: 960, drop: 'dad', pick: 'dad', stay: true, arriveBy: null, along: ['ben'], parents: ['mom'] });
+  t4.push({ id: 'sun-league', day: 3, own: 'dad', title: 'Soccer league', loc: 'soccer', start: 840, end: 960, drop: 'dad', pick: 'dad', stay: true, arriveBy: null, along: ['ben'], parents: ['mom'] });
   out.push(scenario("Sunday with Sam's own soccer game, Ben and Robin along", 3, t4));
   var t5 = day(0);
-  t5.push({ id: 'thu-errand', day: 0, kid: 'mom', own: 'mom', title: 'Jersey pick-up', loc: 'gym', start: 990, end: 1050, drop: 'mom', pick: 'mom', stay: true, arriveBy: null, along: [] });
+  t5.push({ id: 'thu-errand', day: 0, own: 'mom', title: 'Jersey pick-up', loc: 'gym', start: 990, end: 1050, drop: 'mom', pick: 'mom', stay: true, arriveBy: null, along: [] });
   out.push(scenario("Thursday with Robin's own errand between piano and soccer", 0, t5));
   var t6 = day(0);
-  t6.push({ id: 'thu-jersey', day: 0, kid: 'mom', own: 'mom', title: 'Jersey pick-up', loc: 'gym', start: 870, end: 1050, drop: 'mom', pick: 'mom', stay: true, arriveBy: null, along: [], takes: 10 });
+  t6.push({ id: 'thu-jersey', day: 0, own: 'mom', title: 'Jersey pick-up', loc: 'gym', start: 870, end: 1050, drop: 'mom', pick: 'mom', stay: true, arriveBy: null, along: [], takes: 10 });
   out.push(scenario("Thursday with Robin's 10-minute jersey pick-up any time from 2:30 to 5:30", 0, t6));
   // Ava is dropped early for tap at the studio Cleo is picked up from, and is named as riding
   // along on Cleo's pick-up: she is already there, so nobody goes home for her.
   var t7 = [
-    { id: 'wed-hiphop', day: 6, kid: 'cleo', title: 'Hip Hop', loc: 'dance', start: 1080, end: 1125, drop: 'mom', pick: 'mom', stay: false, arriveBy: null, pickAlong: ['ava'] },
-    { id: 'wed-tap', day: 6, kid: 'ava', title: 'Tap', loc: 'dance', start: 1155, end: 1200, drop: 'mom', pick: 'none', stay: false, arriveBy: 1120 },
-    { id: 'wed-hiphop2', day: 6, kid: 'ava', title: 'Hip Hop', loc: 'dance', start: 1200, end: 1245, drop: 'none', pick: 'mom', stay: false, arriveBy: null }
+    { id: 'wed-hiphop', day: 6, kids: ['cleo'], title: 'Hip Hop', loc: 'dance', start: 1080, end: 1125, drop: 'mom', pick: 'mom', stay: false, arriveBy: null, pickAlong: ['ava'] },
+    { id: 'wed-tap', day: 6, kids: ['ava'], title: 'Tap', loc: 'dance', start: 1155, end: 1200, drop: 'mom', pick: 'none', stay: false, arriveBy: 1120 },
+    { id: 'wed-hiphop2', day: 6, kids: ['ava'], title: 'Hip Hop', loc: 'dance', start: 1200, end: 1245, drop: 'none', pick: 'mom', stay: false, arriveBy: null }
   ];
   out.push(scenario('Wednesday with Ava dropped early at the studio Cleo is picked up from', 6, t7));
   // Ava's soccer, 9 minutes from the studio, is due just after Cleo's hip hop lets out: Ava is
   // dropped off first instead of fetched from home late after the pick-up.
   var t8 = [
-    { id: 'wed-hiphop', day: 6, kid: 'cleo', title: 'Hip Hop', loc: 'dance', start: 1080, end: 1125, drop: 'mom', pick: 'mom', stay: false, arriveBy: null },
-    { id: 'wed-soccer', day: 6, kid: 'ava', title: 'Soccer', loc: 'soccer', start: 1155, end: 1230, drop: 'mom', pick: 'none', stay: false, arriveBy: 1145 }
+    { id: 'wed-hiphop', day: 6, kids: ['cleo'], title: 'Hip Hop', loc: 'dance', start: 1080, end: 1125, drop: 'mom', pick: 'mom', stay: false, arriveBy: null },
+    { id: 'wed-soccer', day: 6, kids: ['ava'], title: 'Soccer', loc: 'soccer', start: 1155, end: 1230, drop: 'mom', pick: 'none', stay: false, arriveBy: 1145 }
   ];
   out.push(scenario('Wednesday with Ava due at soccer just after Cleo’s pick-up nearby', 6, t8));
   // Ava's football game starts before Noah's party ends: the late drop-off offers leaving the
@@ -110,9 +110,8 @@ function scenarios() {
   // there, with Ben (at the party too) along.
   var t9 = function (leaveBy) {
     return [
-      { id: 'sat-party', day: 2, kid: 'ava', title: 'Birthday party', loc: 'party', start: 765, end: 885, drop: 'mom', pick: 'mom', stay: false, arriveBy: null, along: ['ben'], leaveBy: leaveBy },
-      { id: 'sat-party~2', day: 2, kid: 'ben', title: 'Birthday party', loc: 'party', start: 765, end: 885, drop: 'mom', pick: 'mom', stay: true, arriveBy: null, leaveBy: leaveBy },
-      { id: 'sat-game', day: 2, kid: 'ava', title: 'Football game', loc: 'football', start: 840, end: 960, drop: 'mom', pick: 'mom', stay: true, arriveBy: 830, along: ['ben'], pickAlong: ['ben'] }
+      { id: 'sat-party', day: 2, kids: ['ava', 'ben'], title: 'Birthday party', loc: 'party', start: 765, end: 885, drop: 'mom', pick: 'mom', stay: true, arriveBy: null, leaveBy: leaveBy },
+      { id: 'sat-game', day: 2, kids: ['ava'], title: 'Football game', loc: 'football', start: 840, end: 960, drop: 'mom', pick: 'mom', stay: true, arriveBy: 830, along: ['ben'], pickAlong: ['ben'] }
     ];
   };
   out.push(scenario('Saturday with Ava’s game starting before the party she’s at ends', 2, t9(null)));
@@ -132,7 +131,10 @@ function board(day) {
   var bd = buildDay(evs, busy);
   var plan = bd.plan;
   var lines = {};
-  Object.keys(bd.lines).forEach(function (id) { lines[id] = { drop: cardLine(bd.lines[id].drop), pick: cardLine(bd.lines[id].pick) }; });
+  Object.keys(bd.lines).forEach(function (id) {
+    lines[id] = {};
+    Object.keys(bd.lines[id]).forEach(function (col) { var l = bd.lines[id][col]; lines[id][col] = { drop: cardLine(l.drop), pick: cardLine(l.pick) }; });
+  });
   var outings = {};
   ['mom', 'dad'].forEach(function (d) {
     outings[d] = bd.outings[d].map(function (o) {

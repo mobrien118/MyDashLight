@@ -40,17 +40,19 @@ def random_day(rng: random.Random, n: int) -> dict[str, Any]:
         end = start + rng.choice([30, 45, 60, 75, 90, 120, 240])
         drop = rng.choice(DRIVER_CHOICES)
         pick = drop if rng.random() < 0.4 else rng.choice(DRIVER_CHOICES)
-        kid = rng.choice(KIDS)
-        along = rng.sample([k for k in KIDS if k != kid], rng.randint(1, 2)) if rng.random() < 0.3 else []
+        # Most events are for one kid; some name two or all three (Marty, 2026-12-23).
+        kids = [rng.choice(KIDS)] if rng.random() < 0.7 else sorted(rng.sample(KIDS, rng.randint(2, 3)), key=KIDS.index)
+        others = [k for k in KIDS if k not in kids]
+        along = rng.sample(others, rng.randint(1, len(others))) if others and rng.random() < 0.3 else []
         # Sometimes kids ride along on the pick-up, or a parent rides along on either side.
-        pick_along = rng.sample([k for k in KIDS if k != kid], 1) if rng.random() < 0.2 else []
+        pick_along = rng.sample(others, 1) if others and rng.random() < 0.2 else []
         parents = [rng.choice(["mom", "dad"])] if rng.random() < 0.15 else []
         pick_parents = [rng.choice(["mom", "dad"])] if rng.random() < 0.15 else []
         events.append(
             {
                 "id": f"d{n}e{i}",
                 "day": 0,
-                "kid": kid,
+                "kids": kids,
                 "title": rng.choice(["Piano", "Soccer", "Football", "Volleyball", "Dance"]),
                 "loc": rng.choice(PLACES[1:]),
                 "start": start,
@@ -80,7 +82,6 @@ def random_day(rng: random.Random, n: int) -> dict[str, Any]:
             {
                 "id": f"d{n}own",
                 "day": 0,
-                "kid": own,
                 "own": own,
                 "title": rng.choice(["Errand", "Book club", "Soccer league"]),
                 "loc": rng.choice(PLACES[1:]),
@@ -110,7 +111,7 @@ def handoff_day() -> dict[str, Any]:
         return {
             "id": i,
             "day": 0,
-            "kid": kid,
+            "kids": [kid],
             "title": "Dance",
             "loc": "dance",
             "start": start,
@@ -135,7 +136,7 @@ def swim_meet_day(along: list[str]) -> dict[str, Any]:
         return {
             "id": i,
             "day": 0,
-            "kid": kid,
+            "kids": [kid],
             "title": title,
             "loc": loc,
             "start": start,

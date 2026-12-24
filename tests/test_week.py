@@ -25,7 +25,7 @@ from custom_components.mydashlight.week import (
     window,
 )
 
-from .common import AVA, BEN, ROBIN, SAM, all_day, timed
+from .common import AVA, BEN, FAMILY, ROBIN, SAM, all_day, timed
 
 TZ = ZoneInfo("America/Chicago")
 TODAY = date(2026, 11, 3)  # a Tuesday
@@ -99,7 +99,7 @@ def test_kid_events_become_ride_events() -> None:
     assert [d.day for d in w.days] == [date(2026, 11, d) for d in range(3, 10)]
     tue, wed = w.days[0], w.days[1]
     (piano,) = tue.events
-    assert piano.kid == AVA
+    assert piano.kids == (AVA,)
     assert (piano.start, piano.end) == (960, 1020)
     assert (piano.drop, piano.pick, piano.arrive_by) == ("mom", "the Parkers", 950)
     assert piano.loc == "lincoln elementary, 100 main st, springfield"
@@ -118,14 +118,13 @@ def test_kid_events_become_ride_events() -> None:
     assert wed.problems["dance"]
 
 
-def test_same_event_on_two_kids_calendars() -> None:
-    item = timed("party", "Party", at(7, "14:00"), at(7, "16:00"), location="Noah's house")
-    w = week({AVA: [item], BEN: [item]})
+def test_one_event_for_two_kids_is_planned_once() -> None:
+    # The shared calendar's event is in both kids' lanes.
+    item = ev(FAMILY, timed("party", "Party", at(7, "14:00"), at(7, "16:00"), location="Noah's house"))
+    w = build_week({AVA: [item], BEN: [item]}, ROLES, DIRECTORY, TODAY, 7, TZ)
     sat = w.days[4]
-    assert [(e.id, e.kid) for e in sat.events] == [("party", AVA), ("party~2", BEN)]
-    assert sat.refs["party~2"].event_id == "party"
-    assert sat.refs["party~2"].calendar_id == BEN
-    assert sat.events[0].loc == sat.events[1].loc
+    assert [(e.id, e.kids) for e in sat.events] == [("party", (AVA, BEN))]
+    assert (sat.refs["party"].calendar_id, sat.refs["party"].event_id) == (FAMILY, "party")
 
 
 def test_late_event_stays_on_its_day_and_long_one_is_split() -> None:
@@ -262,14 +261,14 @@ def test_getting_there_in_time_with_no_margin_is_a_heads_up() -> None:
     assert x["body"] == "Robin gets to Fridge right at 4:45, with no time for traffic."
     assert "suggestions" not in x
     fridge = next(e for e in on_time["events"] if e["id"] == "b")
-    assert fridge["lines"]["drop"]["tone"] == "normal"
+    assert fridge["lines"]["mom"]["drop"]["tone"] == "normal"
 
     late = day("16:40")
     (x,) = [x for x in late["issues"] if x["kind"] == "late"]
     assert x["level"] == "problem"
     assert x["body"] == "Robin gets there at 4:45, 5 min after it starts at 4:40."
     fridge = next(e for e in late["events"] if e["id"] == "b")
-    assert fridge["lines"]["drop"]["text"].endswith(", 5 min late")
+    assert fridge["lines"]["mom"]["drop"]["text"].endswith(", 5 min late")
 
 
 def test_plan_payload() -> None:
@@ -306,7 +305,7 @@ def test_plan_payload() -> None:
     assert piano["place_name"] == SCHOOL
     assert piano["short_place"] == "Lincoln Elementary"
     assert piano["calendar_id"] == AVA
-    assert piano["lines"]["drop"]["tone"] in ("normal", "problem")
+    assert piano["lines"][AVA]["drop"]["tone"] in ("normal", "problem")
     robin = tue["drivers"]["mom"]
     assert robin["name"] == "Robin"
     assert robin["busy"] == [{"start": 480, "end": 955, "title": "Work", "event": "work"}]
@@ -422,9 +421,9 @@ def test_home_and_anywhere_on_the_board() -> None:
     events = {e["id"]: e for e in tue["events"]}
     assert events["tutor"]["where"] == "home"
     assert events["tutor"]["short_place"] == "Home"
-    assert events["tutor"]["lines"] == {"drop": {"text": "At home", "tone": "muted"}, "pick": None}
+    assert events["tutor"]["lines"] == {AVA: {"drop": {"text": "At home", "tone": "muted"}, "pick": None}}
     assert events["call"]["where"] == "anywhere"
-    assert events["call"]["lines"]["drop"] == {"text": "No ride needed", "tone": "muted"}
+    assert events["call"]["lines"][BEN]["drop"] == {"text": "No ride needed", "tone": "muted"}
     assert events["call"]["no_ride_unless_named"] is True
     assert events["soccer"]["no_ride_unless_named"] is False
     assert events["soccer"]["where"] == "place"
@@ -462,7 +461,7 @@ def test_events_not_attended() -> None:
     events = {e["id"]: e for e in tue["events"]}
     hiphop, piano = events["hiphop"], events["piano"]
     assert (hiphop["title"], hiphop["attending"], hiphop["drop"], hiphop["pick"]) == ("Hip Hop", False, "none", "none")
-    assert hiphop["lines"] == {"drop": {"text": "Not attending", "tone": "muted"}, "pick": None}
+    assert hiphop["lines"] == {AVA: {"drop": {"text": "Not attending", "tone": "muted"}, "pick": None}}
     assert (piano["attending"], piano["drop"]) == (False, "none")
     assert events["tap"]["attending"] is True
     # Hip hop and tap overlap, but Ava isn't going to hip hop: no clash, and only tap needs rides.
@@ -496,8 +495,7 @@ def test_parents_own_events_get_rides() -> None:
     )
     tue = w.days[0]
     call, chores, dentist = tue.events
-    assert dentist.kid == "mom"
-    assert dentist.own == "mom"
+    assert (dentist.kids, dentist.own) == ((), "mom")
     assert (dentist.drop, dentist.pick, dentist.stay) == ("mom", "mom", True)
     assert dentist.along == (BEN,)
     assert dentist.parents == ("dad",)
@@ -560,7 +558,7 @@ def test_a_kids_event_on_a_parents_calendar_stays_busy_time() -> None:
     piano = timed("piano", "Piano", at(3, "16:00"), at(3, "17:00"), location=SCHOOL)
     w = week({AVA: [piano], ROBIN: [piano]})
     [e] = w.days[0].events
-    assert (e.kid, e.own) == (AVA, None)
+    assert (e.kids, e.own) == ((AVA,), None)
     assert w.days[0].busy["mom"] == [BusyBlock(960, 1020, "Piano")]
 
 
@@ -650,9 +648,9 @@ def test_own_event_payload() -> None:
     )
     [tue] = plan_week(w, lambda _day: make_travel({}, 15), PlannerSettings(), ("mom", "dad"))
     [e] = tue["events"]
-    assert (e["own"], e["kid"], e["along"]) == ("mom", "mom", [BEN, "dad"])
-    assert e["lines"]["drop"] == {"text": "Leaves 1:39", "tone": "normal"}
-    assert e["lines"]["pick"] == {"text": "Home 3:15", "tone": "normal"}
+    assert (e["own"], e["kids"], e["along"]) == ("mom", [], [BEN, "dad"])
+    assert e["lines"]["mom"]["drop"] == {"text": "Leaves 1:39", "tone": "normal"}
+    assert e["lines"]["mom"]["pick"] == {"text": "Home 3:15", "tone": "normal"}
     robin, sam = tue["drivers"]["mom"], tue["drivers"]["dad"]
     assert robin["busy"] == [{"start": 840, "end": 900, "title": "Dentist", "event": "dentist"}]
     # Sam rides along, so Sam is busy for the whole trip.
@@ -729,7 +727,7 @@ def test_an_errand_fits_into_another_trip() -> None:
     assert not outing["solo"]
     e = next(e for e in tue["events"] if e["id"] == "jersey")
     assert (e["takes"], e["planned"]) == (10, 1026)
-    assert e["lines"]["drop"] == {"text": "Stop at 5:06", "tone": "normal"}
+    assert e["lines"]["mom"]["drop"] == {"text": "Stop at 5:06", "tone": "normal"}
     assert robin["busy"] == [{"start": 1026, "end": 1036, "title": "Jersey pick-up", "event": "jersey"}]
     assert tue["issues"] == []
 

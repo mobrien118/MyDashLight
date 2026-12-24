@@ -72,7 +72,7 @@ def test_arrive_early_grows_with_the_drive() -> None:
     assert arrive_early("x", PlannerSettings(fixed_early=5), lambda _a, _b: 60) == 5
     # Marty, 2026-11-08: Arrive by (be there earlier than the event says) and the traffic margin
     # are different needs, so the margin still comes off the Arrive by time.
-    e = RideEvent("e", "ava", "Piano", "piano", 960, 1020, arrive_by=930)
+    e = RideEvent("e", ("ava",), "Piano", "piano", 960, 1020, arrive_by=930)
     assert arrive_at(e, settings, lambda _a, _b: 60) == 930 - 14
     assert arrive_at(replace(e, arrive_by=None), settings, lambda _a, _b: 60) == 946
 
@@ -80,7 +80,7 @@ def test_arrive_early_grows_with_the_drive() -> None:
 def test_a_pick_up_gets_the_traffic_margin_too() -> None:
     # Marty, 2026-11-12: padding was only on drop-offs. A pick-up 30 minutes away aims to be there
     # 9 minutes early, and the driver waits for the kid.
-    game = RideEvent("game", "ben", "Game", "field", 1050, 1140, pick="mom")
+    game = RideEvent("game", ("ben",), "Game", "field", 1050, 1140, pick="mom")
     day = plan_driver("mom", [game], {}, lambda a, b: 0 if a == b else 30)
     pick = next(s for s in day.stops if s.kind == "pick")
     assert (day.leave, pick.arrive) == (1140 - 9 - 30, 1140 - 9)
@@ -91,7 +91,7 @@ def test_a_pick_up_gets_the_traffic_margin_too() -> None:
 def test_arrive_by_keeps_the_traffic_margin() -> None:
     # Marty, 2026-11-08: Arrive by 5:15 for a 5:30 game 30 minutes away. The traffic margin for a
     # 30-minute drive is 9, so leave at 4:36, not 4:45.
-    game = RideEvent("game", "ben", "Game", "field", 1050, 1140, drop="mom", arrive_by=1035)
+    game = RideEvent("game", ("ben",), "Game", "field", 1050, 1140, drop="mom", arrive_by=1035)
     day = plan_driver("mom", [game], {}, lambda a, b: 0 if a == b else 30)
     assert day.leave == 1035 - 9 - 30
     assert day.issues == []
@@ -110,7 +110,7 @@ def test_driving_text() -> None:
 
 
 def test_no_address_events_dont_repeat_their_title() -> None:
-    e = RideEvent("party", "ava", "Mia's Birthday Party", "?party", 960, 1080)
+    e = RideEvent("party", ("ava",), "Mia's Birthday Party", "?party", 960, 1080)
     labels = Labels(kids={"ava": "Ava"}, places={"?party": "Mia's Birthday Party"})
     x = Issue(kind="unassigned", event=e, side="drop")
     assert issue_text(x, labels).body == "Mia's Birthday Party starts at 4:00."
@@ -121,8 +121,8 @@ def test_no_address_events_dont_repeat_their_title() -> None:
 def test_same_place_drop_off_and_pick_up_in_one_stop() -> None:
     # Cleo's hip hop ends at 6:45, and Ava has to be at the same studio by 6:45 for tap.
     # Robin brings Ava along to the pick-up instead of fetching her from home afterwards.
-    hiphop = RideEvent("hiphop", "cleo", "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom")
-    tap = RideEvent("tap", "ava", "Tap", "dance", 1155, 1200, drop="mom", pick="dad", arrive_by=1125)
+    hiphop = RideEvent("hiphop", ("cleo",), "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom")
+    tap = RideEvent("tap", ("ava",), "Tap", "dance", 1155, 1200, drop="mom", pick="dad", arrive_by=1125)
     plan = plan_driver("mom", [hiphop, tap], {}, travel)
     assert plan.issues == []
     assert [(s.kind, s.event.id if s.event else s.loc, s.car) for s in plan.stops] == [
@@ -134,7 +134,7 @@ def test_same_place_drop_off_and_pick_up_in_one_stop() -> None:
         ("end", "home", []),
     ]
     # Not for the same kid: picked up from one class and dropped at the next, they're already there.
-    again = RideEvent("again", "cleo", "Ballet", "dance", 1135, 1200, drop="mom", pick="mom")
+    again = RideEvent("again", ("cleo",), "Ballet", "dance", 1135, 1200, drop="mom", pick="mom")
     stops = plan_driver("mom", [hiphop, again], {}, travel).stops
     assert [s.kind for s in stops] == ["start", "drop", "pick", "drop", "pick", "end"]
 
@@ -143,8 +143,8 @@ def test_a_rider_already_at_the_pick_up_is_not_fetched_from_home() -> None:
     # Ava is dropped early for tap (Arrive by 6:40) at the studio Cleo's hip hop lets out of at
     # 6:45, and Ava is also named as riding along on Cleo's pick-up. She is already there, still
     # in tap, so Robin waits for Cleo instead of going home for Ava and picking Cleo up late.
-    hiphop = RideEvent("hiphop", "cleo", "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom", pick_along=("ava",))
-    tap = RideEvent("tap", "ava", "Tap", "dance", 1155, 1200, drop="mom", pick=NOT_NEEDED, arrive_by=1120)
+    hiphop = RideEvent("hiphop", ("cleo",), "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom", pick_along=("ava",))
+    tap = RideEvent("tap", ("ava",), "Tap", "dance", 1155, 1200, drop="mom", pick=NOT_NEEDED, arrive_by=1120)
     plan = plan_driver("mom", [hiphop, tap], {}, travel)
     assert plan.issues == []
     assert [(s.kind, s.event.id if s.event else s.loc, s.car) for s in plan.stops] == [
@@ -178,8 +178,8 @@ def test_a_rider_already_at_the_pick_up_is_not_fetched_from_home() -> None:
 
 
 def test_a_rider_dropped_off_earlier_is_never_fetched_from_home() -> None:
-    hiphop = RideEvent("hiphop", "cleo", "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom")
-    tap = RideEvent("tap", "ava", "Tap", "dance", 1155, 1200, drop="mom", pick=NOT_NEEDED, arrive_by=1120)
+    hiphop = RideEvent("hiphop", ("cleo",), "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom")
+    tap = RideEvent("tap", ("ava",), "Tap", "dance", 1155, 1200, drop="mom", pick=NOT_NEEDED, arrive_by=1120)
     on_time = [
         ("start", "home", ["cleo"]),
         ("drop", "hiphop", []),
@@ -211,8 +211,8 @@ def test_a_drop_off_nearby_just_after_a_pick_up_goes_first() -> None:
     # just after Cleo's hip hop lets out at 6:45. Dropping Ava off first gets both there in time,
     # instead of picking Cleo up, going home for Ava and getting her there late.
     near = _drive({frozenset({"home", "dance"}): 8, frozenset({"home", "gym"}): 8, frozenset({"dance", "gym"}): 5})
-    hiphop = RideEvent("hiphop", "cleo", "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom")
-    tap = RideEvent("tap", "ava", "Tap", "gym", 1155, 1200, drop="mom", pick=NOT_NEEDED, arrive_by=1135)
+    hiphop = RideEvent("hiphop", ("cleo",), "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom")
+    tap = RideEvent("tap", ("ava",), "Tap", "gym", 1155, 1200, drop="mom", pick=NOT_NEEDED, arrive_by=1135)
     plan = plan_driver("mom", [hiphop, tap], {}, near)
     assert plan.issues == []
     assert [(s.kind, s.loc) for s in plan.stops] == [
@@ -238,10 +238,8 @@ def test_the_traffic_margin_is_from_the_drive_actually_made() -> None:
             frozenset({"trailer", "fridge"}): 15,
         }
     )
-    trailer = RideEvent(
-        "trailer", "mom", "Trailer", "trailer", 1020, 1050, drop="mom", pick="mom", stay=True, own="mom"
-    )
-    fridge = RideEvent("fridge", "mom", "Fridge", "fridge", 1080, 1110, drop="mom", pick="mom", stay=True, own="mom")
+    trailer = RideEvent("trailer", (), "Trailer", "trailer", 1020, 1050, drop="mom", pick="mom", stay=True, own="mom")
+    fridge = RideEvent("fridge", (), "Fridge", "fridge", 1080, 1110, drop="mom", pick="mom", stay=True, own="mom")
     plan = plan_driver("mom", [trailer, fridge], {}, drive)
     assert plan.issues == []
     first, second = (s for s in plan.stops if s.kind == "stay")
@@ -252,8 +250,8 @@ def test_the_traffic_margin_is_from_the_drive_actually_made() -> None:
 def test_a_rider_from_home_doesnt_make_the_pick_up_late() -> None:
     # Ava rides along to Cleo's 6:45 pick-up and is dropped at tap there afterwards. The car
     # leaves home in time for the pick-up, the traffic margin early, not just in time for tap.
-    hiphop = RideEvent("hiphop", "cleo", "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom", pick_along=("ava",))
-    tap = RideEvent("tap", "ava", "Tap", "dance", 1155, 1200, drop="mom", pick=NOT_NEEDED)
+    hiphop = RideEvent("hiphop", ("cleo",), "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom", pick_along=("ava",))
+    tap = RideEvent("tap", ("ava",), "Tap", "dance", 1155, 1200, drop="mom", pick=NOT_NEEDED)
     plan = plan_driver("mom", [hiphop, tap], {}, travel)
     assert plan.issues == []
     pick = next(s for s in plan.stops if s.kind == "pick")
@@ -263,8 +261,8 @@ def test_a_rider_from_home_doesnt_make_the_pick_up_late() -> None:
 def test_a_few_seconds_late_is_not_late() -> None:
     # Ben goes straight from soccer (ends 4:00) to piano (Arrive by 4:18, less 6 min for traffic
     # on the 12- to 14-minute drive from soccer: aim for 4:12).
-    soccer = RideEvent("soccer", "ben", "Soccer", "soccer", 900, 960, drop="dad", pick="mom")
-    piano = RideEvent("piano", "ben", "Piano", "piano", 975, 1020, drop="mom", arrive_by=978)
+    soccer = RideEvent("soccer", ("ben",), "Soccer", "soccer", 900, 960, drop="dad", pick="mom")
+    piano = RideEvent("piano", ("ben",), "Piano", "piano", 975, 1020, drop="mom", arrive_by=978)
 
     def issues(drive: float) -> list[Issue]:
         return plan_driver(
@@ -309,9 +307,9 @@ def test_kids_taken_along_from_home_go_straight_on_to_their_own_event() -> None:
             frozenset({"golf", "gym"}): 25,
         }
     )
-    party = RideEvent("party", "ava", "Party", "party", 0, 690, drop=NOT_NEEDED, pick="mom")
-    golf = RideEvent("golf", "ava", "Golf", "golf", 840, 960, drop="mom", pick="mom", stay=True, along=("ben",))
-    game = RideEvent("game", "ben", "Game", "gym", 1005, 1080, drop="mom", pick="mom", stay=True, along=("ava",))
+    party = RideEvent("party", ("ava",), "Party", "party", 0, 690, drop=NOT_NEEDED, pick="mom")
+    golf = RideEvent("golf", ("ava",), "Golf", "golf", 840, 960, drop="mom", pick="mom", stay=True, along=("ben",))
+    game = RideEvent("game", ("ben",), "Game", "gym", 1005, 1080, drop="mom", pick="mom", stay=True, along=("ava",))
     plan = plan_all([party, golf, game], {}, drive)
     assert [(s.kind, s.loc) for s in plan["mom"].stops] == [
         ("start", "home"),
@@ -339,9 +337,11 @@ def test_kids_with_somewhere_to_be_leave_home_again() -> None:
             frozenset({"party", "golf"}): 25,
         }
     )
-    game = RideEvent("game", "ben", "Game", "field", 600, 660, drop="mom", pick="mom", stay=True, along=("cleo",))
-    party = RideEvent("party", "ava", "Party", "party", 0, 690, drop=NOT_NEEDED, pick="mom")
-    golf = RideEvent("golf", "ava", "Golf", "golf", 840, 960, drop="mom", pick="mom", stay=True, along=("ben", "cleo"))
+    game = RideEvent("game", ("ben",), "Game", "field", 600, 660, drop="mom", pick="mom", stay=True, along=("cleo",))
+    party = RideEvent("party", ("ava",), "Party", "party", 0, 690, drop=NOT_NEEDED, pick="mom")
+    golf = RideEvent(
+        "golf", ("ava",), "Golf", "golf", 840, 960, drop="mom", pick="mom", stay=True, along=("ben", "cleo")
+    )
     plan = plan_all([game, party, golf], {}, drive)
     segments = plan["mom"].segments
     home = next(i for i, g in enumerate(segments) if g.type == "home")
@@ -355,8 +355,8 @@ def test_a_kid_picked_up_twice_is_in_the_car_both_times() -> None:
     drive = _drive(
         {frozenset({"home", "piano"}): 15, frozenset({"home", "party"}): 15, frozenset({"piano", "party"}): 20}
     )
-    piano = RideEvent("piano", "ava", "Piano", "piano", 960, 1020, drop="mom", pick="mom")
-    party = RideEvent("party", "ava", "Party", "party", 1080, 1140, drop="dad", pick="mom")
+    piano = RideEvent("piano", ("ava",), "Piano", "piano", 960, 1020, drop="mom", pick="mom")
+    party = RideEvent("party", ("ava",), "Party", "party", 1080, 1140, drop="dad", pick="mom")
     plan = plan_all([piano, party], {}, drive)
     home_rides = [g.kids for g in plan["mom"].segments if g.type == "drive" and g.to_loc == "home"]
     assert home_rides == [[], ["ava"], ["ava"]]
@@ -365,7 +365,7 @@ def test_a_kid_picked_up_twice_is_in_the_car_both_times() -> None:
 def test_a_very_long_drive_is_called_out_on_the_trip() -> None:
     # Marty, 2026-11-17: a 14-hour drive to a place Google got wrong looked like a short drive
     # that left hours early, because a trip only listed its stops.
-    game = RideEvent("game", "ben", "Game", "soccer", 1080, 1140, drop="mom")
+    game = RideEvent("game", ("ben",), "Game", "soccer", 1080, 1140, drop="mom")
 
     def far(a: str, b: str) -> float:
         return 0 if a == b else 875.8 if "soccer" in (a, b) else 10
@@ -381,20 +381,22 @@ def test_a_very_long_drive_is_called_out_on_the_trip() -> None:
 def test_a_pick_up_driven_straight_on_still_has_its_time() -> None:
     # Marty, 2026-11-17: Hip Hop's pick-up went straight on to Girl Scouts, so the card said
     # "Pick-up: Sam" with no time, and Compact showed a bare "↑".
-    dance = RideEvent("dance", "cleo", "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom")
-    scouts = RideEvent("scouts", "cleo", "Scouts", "soccer", 1140, 1200, drop="mom", pick="Robin")
+    dance = RideEvent("dance", ("cleo",), "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom")
+    scouts = RideEvent("scouts", ("cleo",), "Scouts", "soccer", 1140, 1200, drop="mom", pick="Robin")
     board = build_day([dance, scouts], {}, travel, LABELS, kids=KIDS)
-    pick = board.lines["dance"].pick
+    pick = board.lines["dance"]["cleo"].pick
     assert pick is not None
     assert pick.text == "Picked up 6:45 by " + LABELS.driver("mom")
 
 
 def test_arrive_late_and_leave_late() -> None:
     # Marty, 2026-11-17: sometimes they get there late, or are picked up after the end.
-    game = RideEvent("game", "ben", "Game", "soccer", 960, 1020, drop="mom", pick="mom", arrive_by=975, leave_by=1035)
+    game = RideEvent(
+        "game", ("ben",), "Game", "soccer", 960, 1020, drop="mom", pick="mom", arrive_by=975, leave_by=1035
+    )
     assert game.out == 1035
     board = build_day([game], {}, travel, LABELS, kids=KIDS)
-    lines = board.lines["game"]
+    lines = board.lines["game"]["ben"]
     assert lines.drop is not None
     assert lines.pick is not None
     # There by 4:15 less the traffic margin, not 4:00; picked up at 5:15, not 5:00.
@@ -412,10 +414,8 @@ def test_a_kid_taken_along_while_busy_elsewhere_is_a_problem() -> None:
     # Marty, 2026-11-17: a stop at a friend's on the way to Hip Hop's pick-up took Cleo along,
     # in the middle of Hip Hop. The car went home for her and everything after ran late, and
     # the board only showed a quiet clash.
-    hiphop = RideEvent("hiphop", "cleo", "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom")
-    friend = RideEvent(
-        "friend", "mom", "Pick up Noah", "party", 1115, 1117, drop="mom", pick="mom", stay=True, own="mom"
-    )
+    hiphop = RideEvent("hiphop", ("cleo",), "Hip Hop", "dance", 1080, 1125, drop="mom", pick="mom")
+    friend = RideEvent("friend", (), "Pick up Noah", "party", 1115, 1117, drop="mom", pick="mom", stay=True, own="mom")
     ok = build_day([hiphop, friend], {}, travel, LABELS, kids=KIDS)
     board = build_day([hiphop, replace(friend, along=("cleo",))], {}, travel, LABELS, kids=KIDS)
     (issue,) = [x for x in board.plan.hard if x.kind == "alongBusy"]
@@ -437,8 +437,8 @@ def test_a_kid_taken_along_while_busy_elsewhere_is_a_problem() -> None:
 
 
 def test_a_kid_riding_along_on_a_pick_up_while_busy_elsewhere_is_a_problem() -> None:
-    soccer = RideEvent("soccer", "ben", "Soccer", "soccer", 1020, 1080, drop="mom", pick="mom", pick_along=("ava",))
-    piano = RideEvent("piano", "ava", "Piano", "piano", 1050, 1110, drop="dad", pick="dad")
+    soccer = RideEvent("soccer", ("ben",), "Soccer", "soccer", 1020, 1080, drop="mom", pick="mom", pick_along=("ava",))
+    piano = RideEvent("piano", ("ava",), "Piano", "piano", 1050, 1110, drop="dad", pick="dad")
     plan = plan_all([soccer, piano], {}, travel)
     (issue,) = [x for x in plan.hard if x.kind == "alongBusy"]
     assert (issue.side, issue.kid) == ("pick", "ava")
@@ -454,24 +454,24 @@ def test_a_kid_riding_along_on_a_pick_up_while_busy_elsewhere_is_a_problem() -> 
 
 def test_a_parent_along_with_several_kids_is_busy_once() -> None:
     # Marty, 2026-11-18: a family dinner naming all three kids and both parents showed five
-    # "riding along" blocks for the parent who wasn't driving, one for each kid's copy and side.
+    # "riding along" blocks for the parent who wasn't driving. It's one event, so one block.
     dinner = RideEvent(
         "dinner",
-        "ava",
+        ("ava", "ben", "cleo"),
         "Dinner",
         "party",
         1005,
         1095,
         drop="mom",
         pick="mom",
+        stay=True,
         parents=("dad",),
         pick_parents=("dad",),
     )
-    copies = [dinner, replace(dinner, id="dinner~2", kid="ben"), replace(dinner, id="dinner~3", kid="cleo", stay=True)]
-    busy = with_rides_along(copies, {}, travel)
+    busy = with_rides_along([dinner], {}, travel)
     # Home to Noah's is 9 minutes: one block from leaving for the drop-off until back after it.
     leave = arrive_at(dinner, PlannerSettings(), travel) - 9
     assert [(b.start, b.end, b.title) for b in busy["dad"]] == [(leave, 1095 + 9, "Dinner")]
     # Without the stay there are two trips, there and later back, and those stay apart.
-    apart = with_rides_along(copies[:2], {}, travel)
+    apart = with_rides_along([replace(dinner, stay=False)], {}, travel)
     assert len(apart["dad"]) == 2

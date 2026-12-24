@@ -32,10 +32,10 @@ import {
   FOLD_H,
   type Board,
 } from "../src/layout.ts";
-import { OWN_COLOR, andList, compactLead, eventColor, goingWithout, ownerName, tripStops } from "../src/layout.ts";
+import { OWN_COLOR, andList, compactLead, eventColor, goingWithout, kidColors, ownerName, tripStops } from "../src/layout.ts";
 import { sampleWeek } from "./helpers.ts";
 import { clock } from "../src/format.ts";
-import type { Plan, PlanEvent } from "../src/types.ts";
+import type { PlanEvent } from "../src/types.ts";
 
 const plan = sampleWeek();
 const FIRST = plan.days[0]!.date;
@@ -451,39 +451,20 @@ test("compact: a kid's activity sits level with the trip that takes them", () =>
 });
 
 test("compact: two kids at one event sit level, both beside the trip that takes them", () => {
-  // Kids at the same event each get a copy ("abc", "abc~2"), and both ride on rides that serve
-  // the first kid's copy. The second kid's card used to sit at its own start, below the first's.
-  const twin: Plan = structuredClone(plan);
-  let made: { date: string; a: string; b: string; trip: string } | null = null;
-  for (const day of twin.days) {
-    if (made) break;
-    for (const r of day.rides) {
-      const e = day.events.find((x) => r.serves.includes(x.id) && !x.own && x.kid === r.kid && r.start != null && r.start < x.start);
-      const other = (twin.people?.kids ?? []).find((k) => k.id !== r.kid && !(day.kids[k.id]?.items ?? []).length);
-      if (!e || !other || r.own === false) continue;
-      const o = day.drivers[r.driver]?.outings.find((o) => o.start != null && o.start <= r.start! && r.start! <= (o.end ?? o.start));
-      if (!o) continue;
-      const copy = { ...e, id: `${e.id}~2`, kid: other.id };
-      day.events.push(copy);
-      day.rides.push({ ...r, index: day.rides.length, kid: other.id });
-      day.kids[other.id] = {
-        name: other.name,
-        items: [
-          { type: "act", start: e.start, end: e.end, clash: false, event: copy.id },
-          { type: "ride", start: r.start, end: r.end, clash: false, ride: day.rides.length - 1 },
-        ],
-      };
-      for (const g of day.drivers[r.driver]!.segments) if (g.kids.includes(r.kid)) g.kids.push(other.id);
-      made = { date: day.date, a: e.id, b: copy.id, trip: o.lead };
-      break;
-    }
-  }
-  assert.ok(made, "the sample has a ride to set up two kids on");
-  const b = layout(twin, "compact", 1160, today);
-  const card = (id: string) => b.cards.find((c) => c.key.startsWith(`${made!.date}|`) && c.event.id === id && c.x !== undefined)!;
-  assert.ok(card(made.a) && card(made.b));
-  assert.equal(card(made.b).y, card(made.a).y, "both kids' cards on one row");
-  assert.notEqual(card(made.b).x, card(made.a).x);
+  // One event for two kids is one event, with a card in each of their columns. When each kid
+  // had a copy, the second kid's card sat at its own start, a row below the first's.
+  const day = plan.days.find((d) => d.events.some((e) => e.id === "wed-story"))!;
+  const story = day.events.find((e) => e.id === "wed-story")!;
+  assert.equal(story.kids.length, 2);
+  const b = layout(plan, "compact", 1160, today);
+  const cards = b.cards.filter((c) => c.key.startsWith(`${day.date}|`) && c.event.id === "wed-story");
+  assert.deepEqual(cards.map((c) => c.target.who), story.kids);
+  assert.equal(cards[0]!.y, cards[1]!.y, "both kids' cards on one row");
+  assert.notEqual(cards[0]!.x, cards[1]!.x);
+  assert.equal(new Set(cards.map((c) => c.key)).size, 2);
+  const trip = b.trips.find((t) => t.target?.event === "wed-story");
+  assert.ok(trip);
+  assert.equal(cards[0]!.y, trip.y, "beside the trip that takes them");
 });
 
 test("compact: each stop on a trip opens its own event", () => {
@@ -546,16 +527,17 @@ test("planner text is tidied everywhere on the board", async () => {
   const plan = sampleWeek();
   const day = plan.days[0]!;
   const e = day.events[0]!;
-  e.lines.drop = { text: "Leaves 6:53 with Sam, 15.200000000000003 min late", tone: "problem" };
+  const col = e.own ?? e.kids[0]!;
+  e.lines[col]!.drop = { text: "Leaves 6:53 with Sam, 15.200000000000003 min late", tone: "problem" };
   day.issues.push({
     key: "x", level: "problem", kind: "late", driver: null, event: null, side: null, minutes: 0.2, at: null,
     title: "Ava will be late", body: "Sam gets there at 7:00, 0.20000000000004547 min after the 7:00 arrive-by time.", note: null,
   });
   const out = tidyPlan(plan);
-  assert.equal(out.days[0]!.events[0]!.lines.drop!.text, "Leaves 6:53 with Sam, 15¼ min late");
+  assert.equal(out.days[0]!.events[0]!.lines[col]!.drop!.text, "Leaves 6:53 with Sam, 15¼ min late");
   assert.equal(out.days[0]!.issues.at(-1)!.body, "Sam gets there at 7:00, ¼ min after the 7:00 arrive-by time.");
   // The plan it was given is left alone.
-  assert.match(plan.days[0]!.events[0]!.lines.drop!.text, /15\.2/);
+  assert.match(plan.days[0]!.events[0]!.lines[col]!.drop!.text, /15\.2/);
 });
 
 test("an event the kid isn't going to stays on the board, marked", () => {
@@ -721,6 +703,13 @@ test("whose event it is, by name and color", () => {
   assert.equal(ownerName(plan, soccer), "Cleo");
   assert.equal(eventColor(plan, golf), OWN_COLOR);
   assert.notEqual(eventColor(plan, soccer), OWN_COLOR);
+  // One event for two kids: whoever's card it was opened from, or both of them.
+  const story = dayOf("wed-story").events.find((e) => e.id === "wed-story")!;
+  const [ava, ben] = story.kids as [string, string];
+  assert.equal(ownerName(plan, story), "Ava and Ben");
+  assert.equal(ownerName(plan, story, ben), "Ben");
+  assert.equal(eventColor(plan, story, ben), kidColors(plan).get(ben));
+  assert.equal(eventColor(plan, story), kidColors(plan).get(ava));
   assert.equal(andList([]), "");
   assert.equal(andList(["Ben"]), "Ben");
   assert.equal(andList(["Ava", "Ben", "Robin"]), "Ava, Ben and Robin");
@@ -742,7 +731,7 @@ test("timeline: something running past midnight shows only its edge, not the who
   const p = sampleWeek();
   const day = p.days[1]!;
   const first = day.events[0]!;
-  const kid = first.kid;
+  const kid = first.kids[0]!;
   const late = { ...first, id: "overnight-in", start: 0, end: before[0] + 60, arrive_by: null };
   const out = { ...first, id: "overnight-out", start: before[1] - 60, end: 1440 + 600, arrive_by: null };
   const allDay = { ...first, id: "whole-day", start: 0, end: 1440, arrive_by: null };
@@ -886,15 +875,16 @@ test("someone not going comes off a shared event instead of calling it off", () 
   // Marty, 2026-11-20: one kid wasn't going to a family dinner. "Isn't going" took everyone.
   const plan = sampleWeek();
   const [ava, ben, cleo] = plan.people!.kids.map((k) => k.id) as [string, string, string];
-  const dinner = { event_id: "dinner", kid: ava, own: null } as unknown as PlanEvent;
+  const dinner = { event_id: "dinner", kids: [ava, ben, cleo], own: null } as unknown as PlanEvent;
   const who = (people: string[]) => ({ ...plan, who: { dinner: { people, from_notes: true } } });
-  assert.deepEqual(goingWithout(who([ava, ben, cleo, "mom", "dad"]), dinner), [ben, cleo, "mom", "dad"]);
+  // From Ava's card.
+  assert.deepEqual(goingWithout(who([ava, ben, cleo, "mom", "dad"]), dinner, ava), [ben, cleo, "mom", "dad"]);
   // The only kid on it: the parents named go with her, so it's off.
-  assert.equal(goingWithout(who([ava, "mom"]), dinner), null);
-  assert.equal(goingWithout(who([ava]), dinner), null);
+  assert.equal(goingWithout(who([ava, "mom"]), dinner, ava), null);
+  assert.equal(goingWithout(who([ava]), dinner, ava), null);
   // A parent's own event goes on with the other parent.
-  const date = { event_id: "dinner", kid: "mom", own: "mom" } as unknown as PlanEvent;
-  assert.deepEqual(goingWithout(who(["mom", "dad"]), date), ["dad"]);
+  const date = { event_id: "dinner", kids: [], own: "mom" } as unknown as PlanEvent;
+  assert.deepEqual(goingWithout(who(["mom", "dad"]), date, "mom"), ["dad"]);
 });
 
 test("compact: later starts that only follow the row before are spread down its tallest card", () => {

@@ -77,7 +77,7 @@ def travel(a: str, b: str) -> int:
 def event_from_json(e: Mapping[str, Any]) -> RideEvent:
     return RideEvent(
         id=e["id"],
-        kid=e["kid"],
+        kids=tuple(e.get("kids") or ()),
         title=e["title"],
         loc=e["loc"],
         start=e["start"],
@@ -215,7 +215,10 @@ def board_json(day: Mapping[str, Any]) -> dict[str, Any]:
             ]
             for d in ("mom", "dad")
         },
-        "lines": {eid: {"drop": _line(cl.drop), "pick": _line(cl.pick)} for eid, cl in board.lines.items()},
+        "lines": {
+            eid: {col: {"drop": _line(cl.drop), "pick": _line(cl.pick)} for col, cl in cols.items()}
+            for eid, cols in board.lines.items()
+        },
     }
 
 

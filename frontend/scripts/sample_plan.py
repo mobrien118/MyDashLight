@@ -71,8 +71,11 @@ DRIVE = {
     "cleaners|football": 9,
 }
 
-# day, kid (0-2), id, title, place, start, end, drop, pick, stay, arrive_by, along, recurring
-WEEK: list[tuple[int, int, str, str, str, str, str, str, str, bool, str | None, tuple[int, ...], bool]] = [
+# day, kid (0-2) or kids at it together, id, title, place, start, end, drop, pick, stay, arrive_by,
+# along, recurring
+WEEK: list[
+    tuple[int, int | tuple[int, ...], str, str, str, str, str, str, str, bool, str | None, tuple[int, ...], bool]
+] = [
     (0, 0, "piano", "Piano", "piano", "3:45 PM", "4:30 PM", "mom", "mom", True, None, (), True),
     (0, 2, "soccer", "Soccer", "soccer", "5:00 PM", "6:30 PM", "dad", "mom", False, None, (), True),
     (0, 1, "football", "Football", "football", "5:30 PM", "7:00 PM", "dad", "dad", False, "5:15 PM", (), True),
@@ -112,6 +115,7 @@ WEEK: list[tuple[int, int, str, str, str, str, str, str, str, bool, str | None, 
         (),
         False,
     ),
+    (6, (0, 1), "wed-story", "Story time", "library", "10:00 AM", "11:00 AM", "mom", "mom", True, None, (), False),
     (3, 0, "sun-youth", "Youth group", "church", "6:00 PM", "7:30 PM", "mom", "", False, None, (), True),
     (4, 0, "mon-piano", "Piano", "piano", "3:45 PM", "4:30 PM", "mom", "mom", False, None, (1,), True),
     (4, 1, "mon-football", "Football", "football", "5:30 PM", "7:00 PM", "mom", "dad", False, None, (), True),
@@ -218,10 +222,11 @@ def main() -> None:
         for d, kid, ev_id, title, place, start, end, drop, pick, stay, arrive, along, recurring in WEEK:
             if d != offset:
                 continue
+            kids = tuple(KIDS[k] for k in (kid if isinstance(kid, tuple) else (kid,)))
             day.events.append(
                 RideEvent(
                     id=ev_id,
-                    kid=KIDS[kid],
+                    kids=kids,
                     title=title,
                     loc=key(place),
                     start=minutes(start),
@@ -234,7 +239,7 @@ def main() -> None:
                 )
             )
             day.refs[ev_id] = EventRef(
-                KIDS[kid],
+                kids[0],
                 f"{ev_id}-google",
                 "etag",
                 f"{ev_id}-series" if recurring else None,
@@ -247,7 +252,7 @@ def main() -> None:
             day.events.append(
                 RideEvent(
                     id=ev_id,
-                    kid=driver,
+                    kids=(),
                     title=title,
                     loc=key(place),
                     start=minutes(start),
@@ -274,7 +279,7 @@ def main() -> None:
             day.busy[driver].sort(key=lambda b: (b.start, b.end, b.title))
             loc = f"?{ev_id}"
             day.events.append(
-                RideEvent(ev_id, driver, title, loc, block.start, block.end, drop="none", pick="none", own=driver)
+                RideEvent(ev_id, (), title, loc, block.start, block.end, drop="none", pick="none", own=driver)
             )
             day.refs[ev_id] = EventRef(
                 f"{driver}-calendar", f"{ev_id}-google", "etag", None, ("drop", "pick"), busy_only=why

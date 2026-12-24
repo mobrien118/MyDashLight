@@ -16,10 +16,10 @@ import {
   shortDay,
 } from "./format.ts";
 import { copyFlag, copyOf, feedName, offerText, outsideCards, outsideChips } from "./outside.ts";
-import { sameEvent } from "./past.ts";
 import type {
   BusyBlock,
   CardLine,
+  CardLines,
   KidItem,
   Plan,
   PlanDay,
@@ -63,6 +63,8 @@ const DRIVER_SHARE = 1;
 export interface Target {
   day: string;
   event: string;
+  /** The column it was opened from, when the event is in several: whose card it is. */
+  who?: string;
 }
 
 export interface Column {
@@ -342,9 +344,8 @@ export function driverIds(plan: Plan): string[] {
  * A kid's event goes on without them only when another kid is still going, since the parents
  * named on it are going with the kids.
  */
-export function goingWithout(plan: Plan, e: PlanEvent): string[] | null {
+export function goingWithout(plan: Plan, e: PlanEvent, me: string): string[] | null {
   const people = plan.who?.[e.event_id]?.people ?? [];
-  const me = e.own ?? e.kid;
   if (!people.includes(me)) return null;
   const rest = people.filter((p) => p !== me);
   const kids = kidIds(plan);
@@ -421,8 +422,10 @@ export function spanText(e: PlanEvent): string {
   return `${clock(t.start)}–${clock(t.end)}`;
 }
 
-export function ownerName(plan: Plan, e: PlanEvent): string {
-  return e.own ? driverName(plan, e.own) : kidName(plan, e.kid);
+/** Whose event it is: the one in the column it was opened from, or everyone it's for. */
+export function ownerName(plan: Plan, e: PlanEvent, who?: string): string {
+  if (e.own) return driverName(plan, who && who !== e.own ? who : e.own);
+  return who ? kidName(plan, who) : andList(e.kids.map((k) => kidName(plan, k)));
 }
 
 /** A parent's own event is drawn in the drivers' dark ink, not a kid's color. */
@@ -432,9 +435,9 @@ export const OWN_COLOR: KidColor = {
   ink: "var(--own)",
 };
 
-/** The color for an event: its kid's, or the drivers' ink on a parent's own event. */
-export function eventColor(plan: Plan, e: PlanEvent): KidColor {
-  return e.own ? OWN_COLOR : (kidColors(plan).get(e.kid) ?? kidColor(0));
+/** The color for an event: its kid's (the one in the column it was opened from), or the drivers' ink on a parent's own event. */
+export function eventColor(plan: Plan, e: PlanEvent, who?: string): KidColor {
+  return e.own ? OWN_COLOR : (kidColors(plan).get(who ?? e.kids[0] ?? "") ?? kidColor(0));
 }
 
 /** "Golf with Ben and Robin": everyone going along to a parent's own event. */
@@ -601,7 +604,7 @@ export function columnsFor(
   const weekEvents = new Map<string, PlanEvent[]>();
   for (const d of week) {
     for (const e of d.events) {
-      for (const who of e.own ? e.along : [e.kid]) {
+      for (const who of e.own ? e.along : e.kids) {
         const list = weekEvents.get(who) ?? [];
         // A long event shows on two days: count it once.
         if (
@@ -623,7 +626,7 @@ export function columnsFor(
       inWeek.has(d.date) &&
       d.events.some(
         (e) =>
-          e.kid === k &&
+          e.kids.includes(k) &&
           ((e.sides.includes("drop") && e.drop === "") ||
             (e.sides.includes("pick") && e.pick === "")),
       ),
@@ -931,13 +934,7 @@ const TONE_RANK: Record<string, number> = {
  * driver both ways). Two rides still needed are "🚗 No rides yet". Lines that aren't rides stay
  * as they are.
  */
-export function compactLines(lines: {
-  drop: CardLine | null;
-  pick: CardLine | null;
-}): {
-  drop: CardLine | null;
-  pick: CardLine | null;
-} {
+export function compactLines(lines: CardLines): CardLines {
   const { drop, pick } = lines;
   const d = drop ? rideBit(drop.text, "drop") : null;
   const p = pick ? rideBit(pick.text, "pick") : null;
@@ -1003,7 +1000,7 @@ export interface CardText {
  * time line, " · No ride needed", rather than taking a line of its own.
  */
 export function foldsIntoTime(
-  lines: { drop: CardLine | null; pick: CardLine | null },
+  lines: CardLines,
   skipped: boolean,
 ): boolean {
   return !skipped && !!lines.drop && !lines.pick && lines.drop.tone === "muted";
@@ -1196,17 +1193,19 @@ export function layout(
       return;
     }
 
-    // What a card in one column says: a kid's activity, a parent's own event in their column,
-    // or that event again in the column of each kid who goes along.
+    // What a card in one column says: a kid's activity in the column of each kid it's for, a
+    // parent's own event in their column, or that event again in the column of each kid who
+    // goes along.
     const cardText = (
       e: PlanEvent,
       wrap: boolean,
-      colId: string = e.kid,
+      colId: string,
     ): CardText & { who: string; mine: boolean } => {
       const mine = !!e.own && colId === e.own;
       const along = !!e.own && colId !== e.own;
       const who = mine ? nameOfDriver(colId) : nameOfKid(colId);
-      const ln: { drop: CardLine | null; pick: CardLine | null } = along
+      const own = e.lines[colId] ?? { drop: null, pick: null };
+      const ln: CardLines = along
         ? {
             drop: {
               text: `${wrap ? `${CAR} ` : ""}With ${nameOfDriver(e.own!)}`,
@@ -1215,8 +1214,8 @@ export function layout(
             pick: null,
           }
         : wrap && !e.own && !e.outside
-          ? compactLines(e.lines)
-          : e.lines;
+          ? compactLines(own)
+          : own;
       const going = mine ? alongNames(plan, e) : [];
       const time =
         (e.takes != null
@@ -1250,19 +1249,19 @@ export function layout(
       h: number,
       clash: boolean,
       wrap: boolean,
-      colId: string = e.kid,
+      colId: string,
     ): CardBox => {
       const t = cardText(e, wrap, colId);
       const c = t.mine ? OWN_COLOR : (colors.get(colId) ?? kidColor(0));
       const who = t.who;
       const ln = { drop: t.drop, pick: t.pick };
       return {
-        key: `${day.date}|card|${e.id}` + (e.own ? `|${colId}` : ""),
+        key: `${day.date}|card|${e.id}|${colId}`,
         x,
         y: cy,
         w: cw,
         h,
-        target: { day: day.date, event: e.id },
+        target: { day: day.date, event: e.id, who: colId },
         event: e,
         color: c,
         kidName: who,
@@ -1305,9 +1304,10 @@ export function layout(
     const rideTarget = (rideIndex: number): Target | null => {
       const r = day.rides[rideIndex];
       if (!r) return null;
-      // The kid's own copy of the event, not the first kid's copy the ride is planned on.
-      const own = day.events.find((e) => e.kid === r.kid && r.serves.some((id) => sameEvent(id, e.id)));
-      return target(own?.id ?? r.serves[0]);
+      // The kid's own event, when the ride also serves another kid's on the way.
+      const own = r.serves.find((id) => events.get(id)?.kids.includes(r.kid));
+      const t = target(own ?? r.serves[0]);
+      return t && { ...t, who: r.kid };
     };
 
     // A busy block that's a ride along to the other parent's own event says whose it is.
@@ -1717,7 +1717,7 @@ export function layout(
               ownCard(e, piece.s, piece.en, true);
               continue;
             }
-            const color = e ? (colors.get(e.kid) ?? kidColor(0)) : kidColor(0);
+            const color = e ? eventColor(plan, e) : kidColor(0);
             const others = piece.g.kids.map(nameOfKid);
             board.stays.push({
               cut: cut(piece.s),
@@ -1728,7 +1728,7 @@ export function layout(
               h,
               target: target(e?.id),
               color,
-              l1: e ? `At ${e.title} with ${nameOfKid(e.kid)}` : "Staying",
+              l1: e ? `At ${e.title} with ${andList(e.kids.map(nameOfKid))}` : "Staying",
               l2:
                 `until ${clock(piece.en)}` +
                 (others.length ? ` · ${others.join(" and ")} too` : ""),
@@ -1866,7 +1866,7 @@ export function layout(
     // When the trip that takes a kid to ``ev`` leaves, if one does before it starts.
     const tripStart = (kid: string, ev: string, start: number): number => {
       const r = day.rides.find(
-        (x) => x.kid === kid && x.serves.some((id) => sameEvent(id, ev)) && n(x.start) <= start,
+        (x) => x.kid === kid && x.serves.includes(ev) && n(x.start) <= start,
       );
       const o = r
         ? day.drivers[r.driver]?.outings.find(
@@ -2312,7 +2312,9 @@ export function tidyPlan(plan: Plan): Plan {
       ...d,
       events: d.events.map((e) => ({
         ...e,
-        lines: { drop: line(e.lines.drop), pick: line(e.lines.pick) },
+        lines: Object.fromEntries(
+          Object.entries(e.lines).map(([col, l]) => [col, { drop: line(l.drop), pick: line(l.pick) }]),
+        ),
       })),
       drivers: Object.fromEntries(
         Object.entries(d.drivers).map(([id, dd]) => [

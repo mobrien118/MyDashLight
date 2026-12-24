@@ -32,7 +32,7 @@ test("an outside event for a kid is a dashed card in their column, with no rides
   const { events, items } = outsideCards(plan, day, [AVA, BEN]);
   assert.equal(events.length, 1);
   assert.equal(events[0]!.drop, "none");
-  assert.equal(events[0]!.lines.drop?.text, "Westside Rec");
+  assert.equal(events[0]!.lines[BEN]!.drop?.text, "Westside Rec");
   assert.deepEqual(Object.keys(items), [BEN]);
   const b = layout(plan, "compact", 1160, { date: FIRST, minutes: 0 });
   const card = b.cards.find((c) => c.outside);
